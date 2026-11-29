@@ -33,6 +33,16 @@ CSS_MANUAL = """
   text-align:center; color:var(--purple-deep); }
 """
 
+SECAO_VALIDACAO = """
+<div class="sx-man">
+<h3>Validando um Caso Antes de Adicionar ao Sentinela</h3>
+<p>Antes de adicionar um caso no Sentinela, ele precisa ser <b>validado com o IC4 do seu time</b>.</p>
+<div class="sx-man-aviso"><b class="t">Exceção</b>
+Casos avaliados por qualidade com <b>nota 100</b> podem ser adicionados ao Sentinela <b>sem necessidade de
+calibração com o IC4 da unit</b>.</div>
+</div>
+"""
+
 SECAO_O_QUE_E = """
 <div class="sx-man">
 <h3>Sentinela PLD: o que é?</h3>
@@ -115,7 +125,7 @@ SECAO_AUTO = """
 <div class="sx-man">
 <h3>Como criar um caso via instruções automáticas</h3>
 <p>Aqui você <b>conta o caso em texto</b> e o Sentinela preenche o formulário. Siga o passo a passo abaixo, na ordem:
-cada passo traz um print da tela. Como escrever em cada caixa está na seção 5 do menu.</p>
+cada passo traz um print da tela. Como escrever em cada caixa está na seção 6 do menu.</p>
 <p><b>PJ:</b> no KYC, informe Nome da Empresa, Data de Abertura, Ramo de Atividade, Porte, Faturamento Presumido,
 Endereço, Fachada e Presença Online (Sim ou Não) e, para cada sócio, Nome, Idade, Endereço, Renda Presumida,
 Patrimônio e os sinais de risco. <b>Under 18:</b> informe os dados do responsável legal.</p>
@@ -224,8 +234,6 @@ dinheiro se comportou. O Sentinela monta o gráfico a partir do período e dos t
 <li><b>Sem Rápida Evasão:</b> o dinheiro fica na conta.</li>
 <li><b>Só Créditos (Sem Débitos):</b> o gráfico mostra só os créditos.</li>
 <li><b>Só Débitos (Sem Créditos):</b> o gráfico mostra só os débitos.</li>
-<li><b>Evasão Parcial (Pequena Parcela nos Débitos):</b> os débitos são uma parcela pequena dos créditos (até cerca
-de 30%).</li>
 </ul>
 <p>No caso <b>Cripto</b>, a timeline de criptomoedas usa o montante das Criptomoedas que você colocou nas Outras
 movimentações.</p>
@@ -240,7 +248,6 @@ movimentações.</p>
 <tr><td><code>Pix com mensagens "pagamento mercadoria" e "ajuda".</code></td><td>Uma linha de Pix por grupo de mensagens, com quantidade e exemplo.</td></tr>
 <tr><td><code>Rápida evasão dos valores recebidos.</code> / <code>Sem rápida evasão.</code></td><td>Timeline em Rápida Evasão ou Sem Rápida Evasão.</td></tr>
 <tr><td><code>Só créditos, sem débitos.</code> / <code>Só débitos, sem recebimentos.</code></td><td>Timeline de um lado só.</td></tr>
-<tr><td><code>Recebeu e evadiu só uma pequena parcela nos débitos.</code></td><td>Evasão Parcial (Pequena Parcela nos Débitos).</td></tr>
 <tr><td><code>Houve mudança de comportamento.</code></td><td>Aparecem dois campos: o <b>valor do mês da mudança</b> (opcional) e a <b>abertura da conta e/ou último reporte</b> (obrigatório, DD/MM/AAAA, antes do alerta). O Sentinela monta a narrativa: o último dos 6 meses é o mês do alerta e os outros 5 são os anteriores. Sem valor, ele cria um valor elevado, sempre abaixo do total do período.</td></tr>
 <tr><td><code>Alta concentração em Carlos Lima.</code></td><td>A contraparte principal passa de 50%. Sem essa palavra, ninguém passa de 50%.</td></tr>
 <tr><td><code>Recebeu R$ 200.000,00 em bitcoin, enviado em seguida a uma exchange.</code> (Cripto)</td><td>Timeline de criptomoedas com o montante e o modo de evasão.</td></tr>
@@ -353,7 +360,7 @@ PASSOS_AUTO: List[Passo] = [
     ("Etapa 1: tipo de caso", "Escolha o tipo: PF, PJ, Cripto, NuInvest ou Under 18.", "a02_tipo.png"),
     ("Etapa 2: modo de preenchimento", "Clique em <b>Preencher com instruções (automático)</b>.", "a03_modo.png"),
     ("Alerta e sentença", "Preencha o <b>Nome do alerta</b>, a <b>Data do alerta</b> e a <b>Sentença</b>. O automático nunca altera esses três.", "a04_alerta.png"),
-    ("As três caixas", "Conte o caso em <b>Informações do KYC</b>, <b>Movimentações</b> e <b>Comportamentos</b>. Como escrever em cada uma está na seção 5 do menu.", "k01_caixa_kyc.png"),
+    ("As três caixas", "Conte o caso em <b>Informações do KYC</b>, <b>Movimentações</b> e <b>Comportamentos</b>. Como escrever em cada uma está na seção 6 do menu.", "k01_caixa_kyc.png"),
     ("Perguntas do Sentinela", "Clique em <b>Preencher automaticamente</b>. Se faltar algum detalhe, o Sentinela pergunta: o detalhe de um sinal que você citou, os dados da empresa de um registro societário (você pode marcar \"pode preencher aleatoriamente?\") ou a data de abertura da conta.", "a05_perguntas.png"),
     ("O que o Sentinela entendeu", "Antes de abrir o formulário, o Sentinela mostra o resumo do que vai preencher. Se estiver certo, clique em <b>Abrir formulário preenchido</b>. Se algo estiver errado, clique em <b>Voltar e editar</b>.", "a06_o_que_entendeu.png"),
     ("Formulário preenchido", "O formulário abre com os dados. <b>Revise os Blocos 1 a 4</b>: o que você não informou fica em branco, e você pode completar na mão.", "a07_formulario_preenchido.png"),
@@ -378,7 +385,7 @@ PASSOS_MOV: List[Passo] = [
 PASSOS_COMP: List[Passo] = [
     ("1. Atalhos de comportamento", "Acima da caixa de Comportamentos ficam os atalhos: Fragmentação, Fracionamento, Arredondamento diverso e Mudança de comportamento.", "c01_atalhos.png"),
     ("2. Marque o que vale para o caso", "Clique nos que se aplicam. Não precisa digitar nada.", "c02_atalhos_marcados.png"),
-    ("3. Escolha a Timeline de transações", "No campo <b>Timeline de transferências (opcional)</b>, escolha: Rápida Evasão, Sem Rápida Evasão, Só Créditos, Só Débitos ou Evasão Parcial.", "c03_timeline_opcoes.png"),
+    ("3. Escolha a Timeline de transações", "No campo <b>Timeline de transferências (opcional)</b>, escolha: Rápida Evasão, Sem Rápida Evasão, Só Créditos ou Só Débitos.", "c03_timeline_opcoes.png"),
     ("4. Escreva o que não tem atalho", "Na caixa <b>Informações dos Comportamentos do cliente</b>, escreva o restante, como as mensagens de Pix.", "c04_caixa_comportamentos.png"),
     ("5. Mudança de comportamento", "Ao marcar a mudança de comportamento, aparecem dois campos: o valor do mês da mudança (opcional) e a <b>abertura da conta e/ou último reporte</b> (obrigatório, antes da data do alerta).", "c05_mudanca_de_comportamento.png"),
     ("6. Confira o Bloco 4", "Arredondamento, Pix, timeline e mudança de comportamento chegam preenchidos no formulário.", "c06_formulario_thundera.png"),
@@ -390,16 +397,17 @@ Parte = Tuple[str, List[Passo]]  # (texto em HTML, passos com prints que vêm de
 # Menu do manual: (título, partes). Cada parte mostra o texto e, depois, o passo a passo com prints.
 MENU: List[Tuple[str, List[Parte]]] = [
     ("1. Sentinela PLD: o que é?", [(SECAO_O_QUE_E, [])]),
-    ("2. Fluxo de Telas do Sentinela", [(SECAO_FLUXO, PASSOS_FLUXO)]),
-    ("3. Como Criar um Caso do Zero", [(SECAO_ZERO, PASSOS_ZERO + PASSOS_DEPOIS_DE_GERAR[1:])]),
-    ("4. Como Criar um Caso via Instruções Automáticas", [(SECAO_AUTO, PASSOS_AUTO)]),
-    ("5. Como Descrever via Comandos Automáticos: KYC, Resumo das Movimentações e Comportamentos", [
+    ("2. Validando um Caso Antes de Adicionar ao Sentinela", [(SECAO_VALIDACAO, [])]),
+    ("3. Fluxo de Telas do Sentinela", [(SECAO_FLUXO, PASSOS_FLUXO)]),
+    ("4. Como Criar um Caso do Zero", [(SECAO_ZERO, PASSOS_ZERO + PASSOS_DEPOIS_DE_GERAR[1:])]),
+    ("5. Como Criar um Caso via Instruções Automáticas", [(SECAO_AUTO, PASSOS_AUTO)]),
+    ("6. Como Descrever via Comandos Automáticos: KYC, Resumo das Movimentações e Comportamentos", [
         (SECAO_COMANDOS, []),
         (SECAO_KYC, PASSOS_KYC),
         (SECAO_MOV, PASSOS_MOV),
         (SECAO_COMP, PASSOS_COMP),
     ]),
-    ("6. Formato Sugerido de Calibração - Sentinela PLD", [(SECAO_FORMATO, [])]),
+    ("7. Formato Sugerido de Calibração - Sentinela PLD", [(SECAO_FORMATO, [])]),
 ]
 
 

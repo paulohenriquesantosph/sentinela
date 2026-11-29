@@ -61,15 +61,15 @@ TIPOS_OUTRAS_MOV = [
 #  - Rápida Evasão / Sem Rápida Evasão: créditos e débitos (o dinheiro entra e sai nos mesmos dias / em dias alternados);
 #  - SO_CREDITOS: só créditos, sem débitos (valores recebidos, mas não evadidos);
 #  - SO_DEBITOS: só débitos, sem créditos (sem recebimentos: valores que já estavam na conta foram transferidos);
-#  - EVASAO_PARCIAL: recebeu os valores, mas evadiu uma parcela pequena nos débitos (usa o total de créditos E o
-#    total de débitos informados; só existe na timeline bancária, que tem os dois totais).
+#  - EVASAO_PARCIAL: modo que não é mais oferecido nos formulários (nem pelo preenchimento automático); a constante e a
+#    geração do gráfico ficam só para dossiês antigos que ainda tenham esse valor.
 SO_CREDITOS = "Só Créditos (Sem Débitos)"
 SO_DEBITOS = "Só Débitos (Sem Créditos)"
 EVASAO_PARCIAL = "Evasão Parcial (Pequena Parcela nos Débitos)"
 CRIPTO_SO_CREDITOS = SO_CREDITOS
 CRIPTO_SO_DEBITOS = SO_DEBITOS
-OPCOES_EVASAO = ["", "Rápida Evasão", "Sem Rápida Evasão", SO_CREDITOS, SO_DEBITOS, EVASAO_PARCIAL]
-OPCOES_EVASAO_CRIPTO = OPCOES_EVASAO[:5]  # cripto tem um montante só, sem "parcela pequena" nos débitos
+OPCOES_EVASAO = ["", "Rápida Evasão", "Sem Rápida Evasão", SO_CREDITOS, SO_DEBITOS]
+OPCOES_EVASAO_CRIPTO = OPCOES_EVASAO[:5]  # a timeline de criptomoedas tem os mesmos modos
 
 # Seções da aba Resolução do Caso (cada uma tem o seu próprio "Salvar").
 # "anexos" só existe nos casos Cripto (ver Caso.secoes_resolucao); a Diligência é sempre a última.
@@ -357,7 +357,7 @@ class Caso:
     arredondamento_itens: List[ItemArredondamento] = field(default_factory=list)
     comp_pix: str = "Não"
     pix_itens: List[MensagemPix] = field(default_factory=list)
-    comp_evasao: str = ""             # Rápida/Sem Rápida Evasão, Só Créditos, Só Débitos ou Evasão Parcial
+    comp_evasao: str = ""             # Rápida/Sem Rápida Evasão, Só Créditos ou Só Débitos
     comp_mudanca_comportamento: str = ""
     comp_data_abertura_ultimo_reporte: str = ""
     # Séries diárias do gráfico (guardadas para o gráfico não mudar a cada abertura)
@@ -579,7 +579,7 @@ def resumo_scorecard(caso: Caso) -> List[Dict[str, Any]]:
 
 
 def estilo_diligencia(diligencia: str) -> str:
-    """Cor do selo: verde (Clear), âmbar (Reportar), vermelho (Reportar e Cancelar), neutro (Cancelar)."""
+    """Cor do selo: verde (Clear), âmbar (Reportar), vermelho (Reportar e Cancelar), neutro (Cancelar e Escalar para o MLRO)."""
     d = (diligencia or "").lower()
     if d.startswith("clear"):
         return "verde"
@@ -587,7 +587,7 @@ def estilo_diligencia(diligencia: str) -> str:
         return "vermelho"
     if d.startswith("reportar"):
         return "ambar"
-    if d.startswith("cancelar"):
+    if d.startswith("cancelar") or d.startswith("escalar"):
         return "neutro"
     return "pendente"
 

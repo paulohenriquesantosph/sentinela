@@ -84,8 +84,10 @@ class TestScorecard(unittest.TestCase):
             self.assertEqual(Caso("1", tipo).rubrica(), "AML Nupag")
 
     def test_diligencias_e_cores(self):
-        self.assertEqual(DILIGENCIAS, ["Clear (arquivar)", "Reportar", "Reportar e Cancelar", "Cancelar"])
-        self.assertEqual([estilo_diligencia(d) for d in DILIGENCIAS], ["verde", "ambar", "vermelho", "neutro"])
+        self.assertEqual(DILIGENCIAS, ["Clear (arquivar)", "Reportar", "Reportar e Cancelar", "Cancelar",
+                                       "Escalar para o MLRO"])
+        self.assertEqual([estilo_diligencia(d) for d in DILIGENCIAS],
+                         ["verde", "ambar", "vermelho", "neutro", "neutro"])
         self.assertEqual(estilo_diligencia(""), "pendente")
 
 
@@ -249,8 +251,9 @@ class TestTimelineCripto(unittest.TestCase):
     def test_opcoes_e_rotulo_do_valor(self):
         self.assertEqual(core.OPCOES_EVASAO_CRIPTO, ["", "Rápida Evasão", "Sem Rápida Evasão",
                                                     "Só Créditos (Sem Débitos)", "Só Débitos (Sem Créditos)"])
-        # a timeline bancária tem também a evasão parcial (usa os totais de créditos e de débitos)
-        self.assertEqual(core.OPCOES_EVASAO, core.OPCOES_EVASAO_CRIPTO + ["Evasão Parcial (Pequena Parcela nos Débitos)"])
+        # a timeline bancária tem as mesmas opções (a evasão parcial deixou de ser oferecida)
+        self.assertEqual(core.OPCOES_EVASAO, core.OPCOES_EVASAO_CRIPTO)
+        self.assertFalse([o for o in core.OPCOES_EVASAO if "Parcial" in o])
         self.assertEqual(core.pilula_cripto(self._caso(evasao=core.CRIPTO_SO_CREDITOS)), ("Créditos (criptomoedas)", "verde"))
         self.assertEqual(core.pilula_cripto(self._caso(evasao=core.CRIPTO_SO_DEBITOS)), ("Débitos (criptomoedas)", "vermelho"))
         self.assertEqual(core.pilula_cripto(self._caso(evasao="Rápida Evasão")), ("Criptomoedas", "verde"))

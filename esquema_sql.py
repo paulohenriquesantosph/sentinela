@@ -93,8 +93,8 @@ COMENTARIOS_CASOS: Dict[str, str] = {
     "data_alerta": "data do alerta, DD/MM/AAAA (texto original)",
     "sentenca": "descrição da sentença (digitada pelo analista)",
     "genero": "M ou F (define o avatar do dossiê)",
-    "comp_evasao": "timeline bancária: Rápida Evasão, Sem Rápida Evasão, Só Créditos, Só Débitos ou Evasão Parcial",
-    "comp_evasao_cripto": "timeline de criptomoedas (só casos Cripto): mesmos modos, exceto Evasão Parcial",
+    "comp_evasao": "timeline bancária: Rápida Evasão, Sem Rápida Evasão, Só Créditos ou Só Débitos",
+    "comp_evasao_cripto": "timeline de criptomoedas (só casos Cripto): mesmos modos da timeline bancária",
     "outras_info": "Outras Informações Relevantes do KYC, uma por linha",
 }
 

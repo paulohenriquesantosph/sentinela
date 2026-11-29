@@ -242,6 +242,20 @@ class TestResolucaoEAvaliacao(BaseApp):
         self.assertFalse(at.text_area(key=f"res_{n}_parecer").disabled)
         self.assertFalse(at.session_state.rascunhos[n]["resolucao_bloqueada_em"])
 
+    def test_diligencia_tem_a_opcao_escalar_para_o_mlro(self):
+        for indice, tipo in ((0, "PF"), (2, "Cripto"), (3, "NuInvest")):  # a caixa é a mesma em todos os tipos
+            with self.subTest(tipo=tipo):
+                at, n = self.caso_gerado(indice)
+                caixa = at.selectbox(key=f"res_{n}_diligencia")
+                self.assertIn("Escalar para o MLRO", caixa.options)
+                self.assertEqual(caixa.options[-1], "Escalar para o MLRO")  # as quatro anteriores continuam
+                self.assertEqual(len(caixa.options), 6)  # "Selecione" + 5 diligências
+                caixa.set_value("Escalar para o MLRO").run()
+                self.clicar(at, f"salvar_caso_{n}")
+                self.assertEqual(at.session_state.rascunhos[n]["diligencia"], "Escalar para o MLRO")
+                self.assertIn("Escalar para o MLRO", _html(at))  # selo da diligência
+                self.assertNotIn("Diligência pendente", _html(at))
+
     def test_dois_grupos_no_mesmo_caso_nao_se_misturam(self):
         at1, n = self.caso_gerado()
         at2 = self.abrir_caso(n)
@@ -360,25 +374,29 @@ class TestResolucaoEAvaliacao(BaseApp):
 
 
 class TestManual(BaseApp):
-    def test_menu_do_manual_tem_as_seis_secoes_e_o_espaco_da_calibracao(self):
+    def test_menu_do_manual_tem_as_sete_secoes_e_o_roteiro_da_calibracao(self):
         import manual
         at = self.app()
         at.session_state.tela = "manual"
         at.run()
         radio = at.radio(key="manual_secao")
-        self.assertEqual(len(radio.options), 6)
+        self.assertEqual(len(radio.options), 7)
         # o rótulo leva uma barra invertida depois do número (senão o Markdown o transforma em lista)
         self.assertTrue(radio.options[0].replace("\\", "").startswith("1. Sentinela PLD"))
         self.assertTrue(radio.options[-1].endswith("Formato Sugerido de Calibração - Sentinela PLD"))
         esperado = {
-            1: "Sentinela PLD: o que é?", 2: "Fluxo de Telas do Sentinela", 3: "Como criar um caso do zero",
-            4: "Como criar um caso via instruções automáticas", 5: "Resumo das Movimentações",
-            6: "Formato Sugerido de Calibração - Sentinela PLD"}
+            1: "Sentinela PLD: o que é?", 2: "Validando um Caso Antes de Adicionar ao Sentinela",
+            3: "Fluxo de Telas do Sentinela", 4: "Como criar um caso do zero",
+            5: "Como criar um caso via instruções automáticas", 6: "Resumo das Movimentações",
+            7: "Formato Sugerido de Calibração - Sentinela PLD"}
         for i, (opcao, _) in enumerate(manual.MENU, 1):
             at.radio(key="manual_secao").set_value(opcao).run()
             self.assertFalse(at.exception)
             self.assertIn(esperado[i].lower(), _html(at).lower(), opcao)
-            if i == 5:
+            if i == 2:
+                for trecho in ("validado com o IC4 do seu time", "nota 100", "sem necessidade de calibração com o IC4 da unit"):
+                    self.assertIn(trecho.lower(), " ".join(_html(at).lower().split()).replace("<b>", "").replace("</b>", ""))
+            if i == 6:
                 corpo = _html(at)
                 for trecho in ("Informações do KYC do cliente", "Resumo das Movimentações", "Timeline de transações",
                                "Marque os atalhos", "Rápida Evasão"):
@@ -405,7 +423,7 @@ class TestManual(BaseApp):
         at.session_state.tela = "manual"
         at.run()
         at.radio(key="manual_secao").set_value(
-            "4. Como Criar um Caso via Instruções Automáticas").run()
+            "5. Como Criar um Caso via Instruções Automáticas").run()
         self.assertIn("Passo a passo com prints", _html(at))
         self.assertIn("O que o Sentinela entendeu", _html(at))
         self.assertGreaterEqual(len(at.get("imgs")), 10)
@@ -744,14 +762,13 @@ class TestTimelineBancariaNoFormulario(BaseApp):
 
     def test_opcoes_em_todos_os_tipos(self):
         esperadas = ["—", "Rápida Evasão", "Sem Rápida Evasão", "Só Créditos (Sem Débitos)",
-                     "Só Débitos (Sem Créditos)", "Evasão Parcial (Pequena Parcela nos Débitos)"]
+                     "Só Débitos (Sem Créditos)"]
         for indice in range(5):
             at = self._formulario(indice)
             self.assertEqual(at.selectbox(key="f_evasao").options, esperadas, indice)
 
     def test_modos_desenham_so_o_que_existe(self):
-        casos = (("Só Créditos (Sem Débitos)", 500000, 0), ("Só Débitos (Sem Créditos)", 0, 40000),
-                 ("Evasão Parcial (Pequena Parcela nos Débitos)", 500000, 40000))
+        casos = (("Só Créditos (Sem Débitos)", 500000, 0), ("Só Débitos (Sem Créditos)", 0, 40000))
         for modo, esp_c, esp_d in casos:
             with self.subTest(modo=modo):
                 at = self._formulario()
@@ -767,11 +784,11 @@ class TestTimelineBancariaNoFormulario(BaseApp):
                 for proibido in ("Só Créditos", "Só Débitos", "Evasão Parcial"):
                     self.assertNotIn(proibido, bloco)
 
-    def test_aviso_quando_a_parcela_nao_e_pequena(self):
+    def test_evasao_parcial_nao_e_mais_oferecida(self):
         at = self._formulario()
-        self.preencher(at, f_tot_deb="R$400.000,00")
-        at.selectbox(key="f_evasao").set_value("Evasão Parcial (Pequena Parcela nos Débitos)").run()
-        self.assertIn("parcela pequena dos créditos", _html(at))
+        self.assertFalse([o for o in at.selectbox(key="f_evasao").options if "Parcial" in o])
+        at.selectbox(key="f_evasao").set_value("Rápida Evasão").run()
+        self.assertNotIn("Evasão Parcial", _html(at))
 
 
 class TestTimelineCriptoNoFormulario(BaseApp):

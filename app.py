@@ -43,7 +43,7 @@ from core import (
     agora_iso, formatar_data_br, formatar_brl,
     TIPOS_CASO, TIPO_PJ, TIPO_UNDER18, TIPO_CRIPTO, TIPOS_REGIAO_RISCO_1, TIPOS_PEP, TIPOS_CONTRAPARTE,
     TIPOS_OUTRAS_MOV, OPCOES_EVASAO, OPCOES_EVASAO_CRIPTO, gerar_series_timeline_cripto, pilula_cripto, lados_da_timeline,
-    EVASAO_PARCIAL, SO_CREDITOS, SO_DEBITOS,
+    SO_CREDITOS, SO_DEBITOS,
 )
 from opcoes import (
     DILIGENCIAS, RAZOES_CLEAR, RAZOES_CANCELAMENTO, JURISPRUDENCIA_NUPAGAMENTOS,
@@ -1002,12 +1002,7 @@ def tela_formulario() -> None:
         if _txt("f_evasao"):
             estilo.nota("O gráfico é montado automaticamente com base no Total de Créditos, Total de Débitos e "
                         "Período preenchidos no Bloco 3. \"Só Créditos\" mostra apenas créditos (sem débitos); \"Só "
-                        "Débitos\", apenas débitos (sem créditos); \"Evasão Parcial\" usa os dois totais, com os "
-                        "débitos como uma parcela pequena dos créditos.")
-            if (_txt("f_evasao") == EVASAO_PARCIAL
-                    and parse_valor_br(_txt("f_tot_deb")) > 0.3 * parse_valor_br(_txt("f_tot_cred"))):
-                estilo.nota("Atenção: na evasão parcial os débitos devem ser uma parcela pequena dos créditos "
-                            "(até cerca de 30%). Confira os totais do Bloco 3.")
+                        "Débitos\", apenas débitos (sem créditos).")
             with estilo.variante("sm"):
                 st.button("+ Gerar/atualizar gráfico", key="gerar_grafico", type="secondary", on_click=_gerar_grafico)
             tl = ss.timeline

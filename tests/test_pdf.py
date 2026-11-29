@@ -207,6 +207,14 @@ class TestEscopos(unittest.TestCase):
             self.assertIn(trecho, t)
 
     @unittest.skipIf(PdfReader is None, "pypdf ausente")
+    def test_diligencia_escalar_para_o_mlro_no_pdf_e_no_html(self):
+        import dossie_html
+        c = caso_joao()
+        c.diligencia = "Escalar para o MLRO"
+        self.assertIn("Escalar para o MLRO", texto_pdf(pdf_dossie.gerar_pdf(c)))
+        self.assertNotIn("Diligência pendente", texto_pdf(pdf_dossie.gerar_pdf(c, "resolucao")))
+
+    @unittest.skipIf(PdfReader is None, "pypdf ausente")
     def test_anexos_so_aparecem_no_caso_cripto(self):
         c = caso_joao()
         c.tipo_caso = "Cripto"

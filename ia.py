@@ -44,7 +44,7 @@ from core import (
     TIPOS_PEP, TIPOS_OUTRAS_MOV, parse_valor_br, formatar_brl,
     normalizar_valor_texto, parse_periodo, periodo_padrao,
     gerar_narrativa_mudanca_comportamento, inferir_genero, montante_cripto,
-    CRIPTO_SO_CREDITOS, CRIPTO_SO_DEBITOS, EVASAO_PARCIAL,
+    CRIPTO_SO_CREDITOS, CRIPTO_SO_DEBITOS,
     gerar_narrativa_mudanca_mensal, pico_mudanca_sugerido, parse_data_br, somar_meses,
 )
 
@@ -82,7 +82,7 @@ _BLOCO_MOVIMENTACOES = (
     '    "arredondamentoItens": [{"credDeb": "Créditos ou Débitos", "quantidade": "84", "valor": "R$1.000,00"}],\n'
     '    "pix": "Sim, Não ou vazio",\n'
     '    "pixItens": [{"credDeb": "Créditos ou Débitos", "quantidade": "12", "mensagem": "exemplo de mensagem Pix"}],\n'
-    '    "evasao": "Rápida Evasão, Sem Rápida Evasão, Só Créditos (Sem Débitos), Só Débitos (Sem Créditos), Evasão Parcial (Pequena Parcela nos Débitos) ou vazio",\n'
+    '    "evasao": "Rápida Evasão, Sem Rápida Evasão, Só Créditos (Sem Débitos), Só Débitos (Sem Créditos) ou vazio",\n'
     '    "mudancaComportamento": {"houve": "Sim ou Não", "valorAproximado": "R$X,00"},\n'
     '    "dataAberturaContaUltimoReporte": "DD/MM/AAAA"\n'
     '  },\n'
@@ -158,7 +158,7 @@ REGRAS (siga todas):
 23. FATURAMENTO PRESUMIDO E PORTE (empresas): o faturamento presumido é ANUAL e o porte segue a receita bruta anual da regulamentação brasileira (LC 123/2006 e BNDES): MEI até R$81.000,00; Microempresa (ME) até R$360.000,00; Pequeno Porte (EPP) de R$360.000,01 a R$4.800.000,00; Médio Porte de R$4.800.000,01 a R$300.000.000,00; Grande Porte acima de R$300.000.000,00. Aplique às CONTRAPARTES PJ de qualquer tipo de caso. Faturamento BAIXO = até R$100.000,00: valor aleatório entre R$20.000,00 e R$100.000,00 (porte MEI ou Microempresa). Faturamento ELEVADO: use o porte informado e um valor aleatório dentro da faixa dele (Pequeno Porte, Médio Porte ou Grande Porte; Grande entre R$300.000.000,00 e R$2.000.000.000,00); se o porte não vier, use Médio Porte. Se o texto trouxer o valor, use-o e deduza o porte pela tabela.
 25. CONTRAPARTES DETALHADAS QUANDO PERMITIDO, em QUALQUER tipo de caso: nos lados em que a linha "PREENCHER CONTRAPARTES AUTOMATICAMENTE" disser SIM (há fragmentação, fracionamento, "muitas/diversas contrapartes", perfil descrito ou pedido explícito) e houver total movimentado, CRIE de 3 a 5 contrapartes principais naquele lado se o texto não as listar, em contrapartesCredito/contrapartesDebito, cada uma com TODOS os campos: tipo (Pessoa Física, salvo se o texto disser empresa), nome, idade, cidadeEstado, rendaPresumida, porcentagem, valor (porcentagem x total do lado) e numTransacoes; contraparte PJ: nome, dataAbertura, cidadeEstado, ramoAtividade, porte, faturamentoPresumido, porcentagem, valor e numTransacoes. As porcentagens são diferentes entre si e a soma não passa de 100%. Informe também o total de contrapartes (número). registroProfissional só se o texto o trouxer; sinais de KYC das contrapartes (registro societário, região de risco, PEP, mídia negativa, histórico de PLD e de fraude) ficam "Não" se o texto não os mencionar. Nos lados com NÃO, NÃO crie contrapartes além das que o texto descreve.
 27. APENAS O PEDIDO (linha "APENAS O PEDIDO: SIM", que prevalece sobre as regras 3, 20 e 25): o analista pediu SÓ o que informou (ex.: "uma contraparte de crédito e uma de débito", "transações pontuais", "preencha apenas..."). Insira SOMENTE o que o texto pediu ou informou e NÃO preencha o resto: campos não informados ficam "" (nada de nomes, idades, cidades, rendas, cargos ou transações aleatórios) e não crie contrapartes, sócios nem dados além dos pedidos. A linha "NÚMERO DE CONTRAPARTES PEDIDO: CRÉDITO N, DÉBITO M" dá a quantidade EXATA por lado (para N = 1: uma entrada, com totalContrapartes igual a 1 e valor igual ao total do lado), preenchidas só com o que o texto trouxe; lado sem número na linha segue o texto. Instruções explícitas continuam valendo (ex.: "renda baixa", "mesma localidade", "nome aleatório"). Só se preenche o restante quando o analista pedir ("preencha as demais", "pode preencher") ou descrever fragmentação, fracionamento ou muitas contrapartes, o que a linha "PREENCHER CONTRAPARTES AUTOMATICAMENTE" já resume.
-28. TIMELINE DE TRANSFERÊNCIAS (campo "evasao" de "thundera", créditos e débitos bancários do caso), em QUALQUER tipo de caso: "Rápida Evasão" (o texto diz que os valores recebidos foram rapidamente evadidos/repassados), "Sem Rápida Evasão" (diz que não houve), "Só Créditos (Sem Débitos)" (os valores foram recebidos, mas NÃO evadidos: só créditos, sem débitos), "Só Débitos (Sem Créditos)" (não houve recebimentos; os valores já estavam na conta e foram transferidos nos débitos), "Evasão Parcial (Pequena Parcela nos Débitos)" (recebeu os valores, mas evadiu apenas uma parcela pequena nos débitos). "" se o texto não disser nada. Nos modos de um lado só e na evasão parcial, mantenha em totalCredito/totalDebito os totais que o texto trouxe.
+28. TIMELINE DE TRANSFERÊNCIAS (campo "evasao" de "thundera", créditos e débitos bancários do caso), em QUALQUER tipo de caso: "Rápida Evasão" (o texto diz que os valores recebidos foram rapidamente evadidos/repassados), "Sem Rápida Evasão" (diz que não houve), "Só Créditos (Sem Débitos)" (os valores foram recebidos, mas NÃO evadidos: só créditos, sem débitos), "Só Débitos (Sem Créditos)" (não houve recebimentos; os valores já estavam na conta e foram transferidos nos débitos). "" se o texto não disser nada. Nos modos de um lado só, mantenha em totalCredito/totalDebito os totais que o texto trouxe.
 29. Saída: APENAS um objeto JSON válido, sem markdown, sem crases e sem texto antes ou depois.
 30. TRÊS BLOCOS SEPARADOS: quando a mensagem trouxer os blocos "INFORMAÇÕES DO KYC DO CLIENTE", "INFORMAÇÕES DAS MOVIMENTAÇÕES DO CLIENTE" e "INFORMAÇÕES DOS COMPORTAMENTOS DO CLIENTE", cada bloco alimenta SOMENTE a sua seção do JSON e o que estiver num bloco não preenche a seção de outro:
     - "kyc" (dados do cliente, PEP, região de risco, históricos, sócios, responsável legal, outras informações) vem SÓ do bloco de KYC;
@@ -949,10 +949,10 @@ def _modo_cripto(v: Any) -> str:
 
 
 def _modo_timeline(v: Any) -> str:
-    """Valor de thundera.evasao (timeline bancária): os modos de cripto mais a evasão parcial."""
-    s = _sem_acento(_txt(v))
-    if re.search(r"parcial|pequena\s+parcela|parcela\s+pequena|pequeno\s+valor", s):
-        return EVASAO_PARCIAL
+    """Valor de thundera.evasao (timeline bancária): os mesmos modos da timeline de criptomoedas. A antiga "evasão
+    parcial" não existe mais: se vier, fica em branco (e não vira "Rápida Evasão" por conter a palavra evasão)."""
+    if re.search(r"parcial|pequena\s+parcela|parcela\s+pequena", _sem_acento(_txt(v))):
+        return ""
     return _modo_cripto(v)
 
 
@@ -1489,7 +1489,6 @@ FRASES_EVASAO = {
     "Sem Rápida Evasão": "Sem rápida evasão.",
     "Só Créditos (Sem Débitos)": "Só créditos, sem débitos.",
     "Só Débitos (Sem Créditos)": "Só débitos, sem recebimentos.",
-    "Evasão Parcial (Pequena Parcela nos Débitos)": "Evasão parcial: evadiu apenas uma pequena parcela nos débitos.",
 }
 
 

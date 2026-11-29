@@ -1166,9 +1166,9 @@ class TestEvasaoBancaria(unittest.TestCase):
         casos = {"Rápida Evasão": "Rápida Evasão", "Sem Rápida Evasão": "Sem Rápida Evasão",
                  "Só Créditos (Sem Débitos)": "Só Créditos (Sem Débitos)", "só créditos": "Só Créditos (Sem Débitos)",
                  "Só Débitos (Sem Créditos)": "Só Débitos (Sem Créditos)", "sem créditos": "Só Débitos (Sem Créditos)",
-                 "Evasão Parcial (Pequena Parcela nos Débitos)": "Evasão Parcial (Pequena Parcela nos Débitos)",
-                 "evasão parcial": "Evasão Parcial (Pequena Parcela nos Débitos)",
-                 "evadiu uma pequena parcela": "Evasão Parcial (Pequena Parcela nos Débitos)", "": "", None: ""}
+                 # a antiga evasão parcial não existe mais: fica em branco (não vira Rápida Evasão)
+                 "Evasão Parcial (Pequena Parcela nos Débitos)": "", "evasão parcial": "",
+                 "evadiu uma pequena parcela": "", "": "", None: ""}
         for valor, esperado in casos.items():
             self.assertEqual(ia._modo_timeline(valor), esperado, valor)
 
@@ -1176,15 +1176,15 @@ class TestEvasaoBancaria(unittest.TestCase):
         from core import TIPOS_CASO
         for tipo in TIPOS_CASO:
             prompt = ia.prompt_para_tipo(tipo)
-            for trecho in ("Só Créditos (Sem Débitos)", "Só Débitos (Sem Créditos)",
-                           "Evasão Parcial (Pequena Parcela nos Débitos)", "TIMELINE DE TRANSFERÊNCIAS"):
+            for trecho in ("Só Créditos (Sem Débitos)", "Só Débitos (Sem Créditos)", "TIMELINE DE TRANSFERÊNCIAS"):
                 self.assertIn(trecho, prompt, f"{tipo}: {trecho}")
+            self.assertNotIn("Evasão Parcial", prompt, tipo)
 
     def test_pipeline_aplica_o_modo_em_qualquer_tipo(self):
         from core import TIPOS_CASO
         for tipo in TIPOS_CASO:
             for devolvido, esperado in (("Só Débitos", "Só Débitos (Sem Créditos)"),
-                                        ("Evasão Parcial", "Evasão Parcial (Pequena Parcela nos Débitos)"),
+                                        ("Evasão Parcial", ""),  # não é mais uma opção
                                         ("Rápida Evasão", "Rápida Evasão")):
                 d = {"kyc": {"nome": "Ana"}, "movimentacoes": {"totalCredito": "R$500.000,00", "totalDebito": "R$40.000,00"},
                      "thundera": {"evasao": devolvido}}
