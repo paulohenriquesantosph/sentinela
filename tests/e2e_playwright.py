@@ -11,9 +11,9 @@ O que ele faz:
   2. cria um caso pelo preenchimento automático e gera o dossiê;
   3. confere o JSON, o índice e o PDF gravados em disco;
   4. busca o caso no Banco (por trecho do número, sem diferenciar maiúsculas), abre e confere as 3 abas;
-  5. preenche e salva a Resolução e a Avaliação (nota 70%), recarrega a página, reabre pelo Banco e
-     confere que tudo foi persistido e que o PDF completo traz Resolução e Avaliação;
-  6. confere busca sem resultado.
+  5. preenche e salva a Resolução e a Avaliação (nota 70%) só na tela;
+  6. baixa o PDF completo e confere que traz as 3 abas, com o que foi digitado;
+  7. confere que nada da Resolução nem da Avaliação foi gravado no banco e que outra tela abre em branco.
 Sai com código 1 se algo falhar.
 """
 import json
@@ -188,14 +188,31 @@ def main():
             pg.wait_for_timeout(3000)
             confere("Avaliação salva em" in pg.inner_text("body"), "avaliação salva")
 
-            # ---- 6. persistência: recarrega tudo e reabre
-            print("6) Persistência após recarregar")
+            # ---- 6. o PDF completo sai com o que está na tela (Resolução e Avaliação não vão para o banco)
+            print("6) PDF completo gerado da tela")
+            pdf_baixado = os.path.join(dados, "baixado_completo.pdf")
+            with pg.expect_download() as dl:
+                pg.get_by_text("Baixar PDF Completo (3 Abas)").first.click()
+            dl.value.save_as(pdf_baixado)
+            texto = "\n".join((pg_.extract_text() or "") for pg_ in PdfReader(pdf_baixado).pages)
+            for trecho, rotulo in (("Alerta / Sentença", "Informações"), ("resolu", "Resolução"),
+                                   ("R$1.200,00 movimentou", "parecer"), ("Ausência de Resposta ao EDD", "jurisprudência marcada"),
+                                   ("Cancelamento de Conta Investimento", "razão de cancelamento"),
+                                   ("Reportar e Cancelar", "diligência"), ("Avaliação de Qualidade", "Avaliação"),
+                                   ("70%", "nota 70%"), ("Foi suprimida informação", "critério marcado"),
+                                   ("cronologia dos saques", "feedback")):
+                confere(trecho.lower() in texto.replace("\n", " ").lower(), f"PDF completo contém {rotulo}")
+
+            # ---- 7. nada da Resolução nem da Avaliação foi gravado no banco
+            print("7) Nada gravado no banco")
             salvo = json.load(open(caminho, encoding="utf-8"))
-            confere(salvo["diligencia"] == "Reportar e Cancelar", "diligência gravada no JSON")
-            confere("Parecer" not in salvo["parecer_final"] and "R$1.200,00" in salvo["parecer_final"], "parecer gravado no JSON")
-            confere(len(salvo["jurisprudencias_selecionadas"]) == 2, "jurisprudências gravadas")
-            confere(salvo["razoes_cancelamento_selecionadas"] == ["Cancelamento de Conta Investimento (NuInvest)"], "razão de cancelamento gravada")
-            confere(len(salvo["scorecard_drivers_marcados"]) == 4 and salvo["scorecard_salvo_em"], "avaliação gravada")
+            confere(salvo["parecer_final"] == "" and salvo["diligencia"] == "" and salvo["alineas"] == "",
+                    "JSON do caso sem Resolução")
+            confere(salvo["jurisprudencias_selecionadas"] == [] and salvo["razoes_cancelamento_selecionadas"] == [],
+                    "JSON do caso sem jurisprudências nem razões")
+            confere(salvo["scorecard_drivers_marcados"] == [] and not salvo["scorecard_salvo_em"], "JSON do caso sem Avaliação")
+            texto0 = "\n".join((pg_.extract_text() or "") for pg_ in PdfReader(pdf0).pages)
+            confere("movimentou r$500.000,00" not in texto0.replace("\n", " ").lower(), "PDF guardado no banco sem a Resolução")
             abrir()
             clicar("Banco de dossiês")
             clicar("Banco de Dossiês - Completo")
@@ -203,24 +220,9 @@ def main():
             pg.wait_for_timeout(2500)
             pg.get_by_role("tab", name="Resolução do Caso").click()
             pg.wait_for_timeout(1000)
-            corpo = pg.inner_text("body")
-            confere("REPORTAR E CANCELAR" in corpo.upper() and "movimentou R$500.000,00" in corpo or
-                    pg.get_by_role("textbox").first.input_value() != "", "Resolução reaparece depois de recarregar")
-            pg.get_by_role("tab", name="Avaliação de Qualidade").click()
-            pg.wait_for_timeout(1000)
-            confere("70%" in pg.inner_text("body") and "Avaliação salva em" in pg.inner_text("body"), "Avaliação reaparece com nota 70%")
+            confere(pg.get_by_placeholder("Elaboração livre do parecer").input_value() == "",
+                    "outra tela abre a Resolução em branco")
             b.close()
-
-        # ---- 7. PDF completo contém as 3 abas
-        print("7) PDF completo")
-        texto = "\n".join((pg_.extract_text() or "") for pg_ in PdfReader(pdf0).pages)
-        for trecho, rotulo in (("Alerta / Sentença", "Informações"), ("resolu", "Resolução"),
-                               ("R$1.200,00 movimentou", "parecer"), ("Ausência de Resposta ao EDD", "jurisprudência marcada"),
-                               ("Cancelamento de Conta Investimento", "razão de cancelamento"),
-                               ("Reportar e Cancelar", "diligência"), ("Avaliação de Qualidade", "Avaliação"),
-                               ("70%", "nota 70%"), ("Foi suprimida informação", "critério marcado"),
-                               ("cronologia dos saques", "feedback")):
-            confere(trecho.lower() in texto.replace("\n", " ").lower(), f"PDF completo contém {rotulo}")
     finally:
         app.terminate()
         llm.terminate()

@@ -18,7 +18,10 @@ Ver README.md para publicar no Databricks.
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import html
+import json
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -71,6 +74,7 @@ DEFAULTS: Dict[str, Any] = {
     "gerado_numero": None,
     "banco_modo": "",
     "banco_pagina": 0,
+    "rascunhos": {},
     "banco_termo": "",
     "ia_avisos": [],
     "ia_erro": "",
@@ -1064,15 +1068,47 @@ def tela_formulario() -> None:
 # ---------------------------------------------------------------------------
 # DOSSIÊ: Informações, Resolução e Avaliação
 # ---------------------------------------------------------------------------
+def _digest_resolucao(caso: Caso) -> str:
+    """Resumo do que cada grupo digitou na Resolução e na Avaliação. Entra na chave do cache do PDF: o cache é
+    compartilhado entre as sessões, e grupos diferentes no mesmo caso não podem receber o PDF um do outro."""
+    dados = {c: getattr(caso, c) for c in CAMPOS_RASCUNHO}
+    return hashlib.sha1(json.dumps(dados, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
+
+
 @st.cache_data(show_spinner=False, max_entries=48)
 def _pdf_cache(numero: str, atualizado_em: str, escopo: str, extra: str, _caso: Caso) -> bytes:
     return pdf_dossie.gerar_pdf(_caso, escopo)
 
 
-def _persistir(caso: Caso) -> None:
-    """Grava o caso e regera o PDF completo (Informações + Resolução + Avaliação)."""
-    pdf = pdf_dossie.gerar_pdf(caso, "completo")
-    store.salvar_caso(caso, pdf)
+# A Resolução do Caso e a Avaliação de Qualidade NÃO são gravadas no banco: ficam só na sessão de quem está na tela
+# (um rascunho por caso). "Salvar" guarda os dados digitados para gerar o PDF, então vários grupos podem trabalhar no
+# mesmo caso ao mesmo tempo, cada um na sua própria tela.
+CAMPOS_RASCUNHO = ("parecer_final", "alineas", "jurisprudencias_selecionadas", "razoes_clear_selecionadas",
+                   "razoes_cancelamento_selecionadas", "anexos", "diligencia", "resolucao_salva_em",
+                   "resolucao_bloqueada_em", "scorecard_tipo", "scorecard_drivers_marcados", "scorecard_feedback",
+                   "scorecard_salvo_em")
+
+
+def _com_rascunho(caso: Caso) -> Caso:
+    """O caso do banco com a Resolução e a Avaliação em branco, mais o que esta sessão já salvou na tela."""
+    vazio = Caso(numero_caso=caso.numero_caso, tipo_caso=caso.tipo_caso)
+    for campo_ in CAMPOS_RASCUNHO:
+        setattr(caso, campo_, copy.deepcopy(getattr(vazio, campo_)))
+    for campo_, valor in ss.rascunhos.get(caso.numero_caso, {}).items():
+        setattr(caso, campo_, copy.deepcopy(valor))
+    return caso
+
+
+def _caso_da_tela(numero: str) -> Optional[Caso]:
+    caso = store.carregar_caso(numero)
+    if caso is None:
+        base = ss.get("dossie_base") or {}
+        caso = base.get("caso") if base.get("status") == "ok" and base.get("numero") == numero else None
+    return _com_rascunho(caso) if caso else None
+
+
+def _guardar_rascunho(caso: Caso) -> None:
+    ss.rascunhos[caso.numero_caso] = {c: copy.deepcopy(getattr(caso, c)) for c in CAMPOS_RASCUNHO}
 
 
 def _quando(iso: str) -> str:
@@ -1130,7 +1166,7 @@ def _res_ler_widgets(caso: Caso, secao: str) -> None:
 
 
 def _salvar_caso_inteiro(numero: str) -> None:
-    caso = store.carregar_caso(numero)
+    caso = _caso_da_tela(numero)
     if not caso:
         return
     agora = agora_iso()
@@ -1139,15 +1175,15 @@ def _salvar_caso_inteiro(numero: str) -> None:
             _res_ler_widgets(caso, secao)
             caso.resolucao_salva_em[secao] = agora
     caso.resolucao_bloqueada_em = agora
-    _persistir(caso)
+    _guardar_rascunho(caso)
 
 
 def _reabrir_caso(numero: str) -> None:
-    caso = store.carregar_caso(numero)
+    caso = _caso_da_tela(numero)
     if caso:
         caso.resolucao_bloqueada_em = ""
         caso.resolucao_salva_em = {}
-        _persistir(caso)
+        _guardar_rascunho(caso)
 
 
 def _bloqueada(caso: Caso, secao: str) -> bool:
@@ -1173,8 +1209,9 @@ def _checkboxes(caso: Caso, prefixo: str, opcoes: List[str], marcadas: List[str]
         st.checkbox(o, key=chave, disabled=travada)
 
 
-AVISO_SALVAR = ("Clique em salvar só depois de conferir as informações do caso e de preencher todos os campos. "
-                "Depois de salvo, o caso fica bloqueado.")
+AVISO_SALVAR = ("Clique em salvar só depois de conferir as informações e de preencher todos os campos. Salvar guarda "
+                "os dados só nesta tela, para gerar o PDF: nada é gravado no banco. Baixe o PDF antes de fechar ou "
+                "atualizar a página.")
 
 
 def _barra_salvar_resolucao(caso: Caso) -> None:
@@ -1186,7 +1223,7 @@ def _barra_salvar_resolucao(caso: Caso) -> None:
             estilo.salvo_em(f"Caso salvo e bloqueado em {_quando(caso.resolucao_bloqueada_em)}.")
             with estilo.variante("lnk"):
                 st.button("Reabrir para edição", key=f"reabrir_{n}", on_click=_reabrir_caso, args=(n,))
-            pdf = _pdf_cache(n, caso.atualizado_em, "resolucao", "", caso)
+            pdf = _pdf_cache(n, caso.atualizado_em, "resolucao", _digest_resolucao(caso), caso)
             st.download_button("Baixar Resolução do Caso via PDF", data=pdf, file_name=f"dossie_{n}_resolucao.pdf",
                                mime="application/pdf", key=f"dl_res_{n}")
         else:
@@ -1272,21 +1309,21 @@ def _drivers_marcados(caso: Caso, travada: bool) -> List[str]:
 
 
 def _salvar_avaliacao(numero: str) -> None:
-    caso = store.carregar_caso(numero)
+    caso = _caso_da_tela(numero)
     if not caso:
         return
     caso.scorecard_tipo = caso.rubrica()
     caso.scorecard_drivers_marcados = _drivers_marcados(caso, False)
     caso.scorecard_feedback = ss.get(f"av_{numero}_feedback", caso.scorecard_feedback)
     caso.scorecard_salvo_em = agora_iso()
-    _persistir(caso)
+    _guardar_rascunho(caso)
 
 
 def _reabrir_avaliacao(numero: str) -> None:
-    caso = store.carregar_caso(numero)
+    caso = _caso_da_tela(numero)
     if caso:
         caso.scorecard_salvo_em = ""
-        _persistir(caso)
+        _guardar_rascunho(caso)
 
 
 def _aba_avaliacao(caso: Caso) -> None:
@@ -1326,14 +1363,13 @@ def _aba_avaliacao(caso: Caso) -> None:
         tmp = Caso.from_dict(caso.to_dict())
         tmp.scorecard_drivers_marcados = marcados
         tmp.scorecard_feedback = feedback_atual
-        extra = "|".join(sorted(marcados)) + "||" + feedback_atual
+        extra = _digest_resolucao(tmp)
         pdf = _pdf_cache(n, caso.atualizado_em, "avaliacao", extra, tmp)
         st.download_button("Baixar Avaliação de Qualidade via PDF", data=pdf, file_name=f"dossie_{n}_avaliacao.pdf",
                            mime="application/pdf", key=f"dl_av_{n}")
-        completo = store.carregar_pdf(n)
-        if completo:
-            st.download_button("Baixar PDF Completo (3 Abas)", data=completo, file_name=f"dossie_{n}.pdf",
-                               mime="application/pdf", key=f"dl_completo_{n}")
+        completo = _pdf_cache(n, caso.atualizado_em, "completo", extra, tmp)
+        st.download_button("Baixar PDF Completo (3 Abas)", data=completo, file_name=f"dossie_{n}.pdf",
+                           mime="application/pdf", key=f"dl_completo_{n}")
 
 
 def _esc(texto: str) -> str:
@@ -1351,6 +1387,8 @@ def tela_dossie() -> None:
     base = ss.get("dossie_base") or {"status": "desativado", "caso": None, "msg": ""}
     if not caso and base["status"] == "ok":
         caso = base["caso"]  # caso que só existe na base: Resolução e Avaliação começam em branco
+    if caso:
+        _com_rascunho(caso)  # Resolução e Avaliação: só o que esta sessão salvou na tela, nunca o que está no banco
     if not caso:
         estilo.msg_erro("Caso não encontrado.")
         st.button("← Voltar ao Banco de Dossiês", key="dossie_nao_achou", type="secondary",

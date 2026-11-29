@@ -52,7 +52,9 @@ Qualidade), salva no <b>Banco de Dossiês</b> e deixa você baixar tudo em PDF.<
 <div class="sx-man-aviso"><b class="t">Importante</b>
 Campo sem informação fica <b>em branco</b> e <b>não aparece no dossiê</b>. O Sentinela nunca inventa registro
 profissional, registro societário nem sinais de KYC (PEP, mídia negativa, histórico de PLD e de fraude, região de
-risco): se você não falar, fica "Não". <b>Sempre confira antes de gerar o dossiê.</b></div>
+risco): se você não falar, fica "Não". <b>Sempre confira antes de gerar o dossiê.</b>
+A <b>Resolução do Caso</b> e a <b>Avaliação de Qualidade</b> não ficam gravadas no banco: elas existem só na tela de
+quem preencheu e saem em PDF. O banco guarda apenas o caso original.</div>
 </div>
 """
 
@@ -83,6 +85,11 @@ Cripto) e diligência. Tem <b>um único botão de salvar</b>, no fim da aba, e o
 é aqui que fica o <b>Baixar PDF Completo (3 Abas)</b>.</li>
 </ul>
 <p>Depois de salvar, a aba fica bloqueada. Se precisar mexer, use <b>Reabrir para edição</b>.</p>
+<p><b>Atenção: Resolução e Avaliação não ficam gravadas no banco.</b> O botão de salvar das duas abas só guarda o
+que você digitou <b>nesta tela</b>, para gerar o PDF. Por isso, <b>baixe o PDF antes de fechar ou atualizar a
+página</b>: depois disso, os dados dessas abas se perdem. O banco guarda só o caso original (as Informações do Caso).
+Como cada pessoa tem a sua tela, <b>vários grupos podem trabalhar no mesmo caso ao mesmo tempo</b>, sem interferir
+um no outro.</p>
 <p><b>Banco de Dossiês.</b> Você digita o <b>número do caso</b> e clica em <b>Buscar</b>, ou abre o <b>Banco de
 Dossiês - Completo</b>, que lista todos os casos salvos, <b>10 por página</b>, com os botões de página anterior,
 próxima página e voltar ao início. A lista mostra só o <b>número e o nome do cliente</b>.</p>
@@ -98,8 +105,9 @@ SECAO_ZERO = """
 <p>Aqui você preenche o formulário campo a campo. Siga o passo a passo abaixo, na ordem: cada passo traz um print da tela.
 No fim, a Resolução do Caso e a Avaliação de Qualidade são salvas na própria tela do dossiê.</p>
 <div class="sx-man-aviso"><b class="t">Antes de salvar</b>
-Clique em salvar só depois de conferir as informações e de preencher todos os campos. Depois de salvo, o caso fica
-bloqueado.</div>
+Clique em salvar só depois de conferir as informações e de preencher todos os campos. Depois de salvo, a aba fica
+bloqueada. E lembre: Resolução e Avaliação <b>não são gravadas no banco</b>, então baixe o PDF antes de fechar ou
+atualizar a página.</div>
 </div>
 """
 
@@ -245,8 +253,67 @@ escolhida no campo tem prioridade sobre a que estiver escrita no texto.</p>
 SECAO_FORMATO = """
 <div class="sx-man">
 <h3>Formato Sugerido de Calibração - Sentinela PLD</h3>
-<div class="sx-man-vazio">Em breve: aqui vai ficar a descrição do formato sugerido de calibração.</div>
-<!-- ESPAÇO RESERVADO: descreva aqui, no futuro, o Formato Sugerido de Calibração - Sentinela PLD. -->
+<p>Este é o roteiro sugerido para conduzir uma calibração usando o Sentinela. Quem <b>levou o caso</b> conduz a
+reunião, e todo mundo trabalha no Sentinela.</p>
+
+<table>
+<tr><th>Etapa</th><th>Tempo</th></tr>
+<tr><td>1. Introdução do Caso</td><td>5 minutos</td></tr>
+<tr><td>2. Resolução do Caso (em grupos)</td><td>11 minutos</td></tr>
+<tr><td>3. Avaliação de Qualidade (em grupos)</td><td>10 minutos</td></tr>
+<tr><td>4. Gabarito e Comentários Finais</td><td>5 minutos</td></tr>
+</table>
+
+<h3>Etapa 1: Introdução do Caso (5 minutos)</h3>
+<ol>
+<li><b>Comece mostrando o Sentinela.</b> Dê um <b>overview geral</b> de como usar a ferramenta na calibração: onde o caso
+fica, as abas do dossiê (Informações do Caso, Resolução do Caso e Avaliação de Qualidade) e o que será feito em cada
+etapa.</li>
+<li><b>Disponibilize o link da ferramenta</b> e peça para todos acessarem:
+<a href="https://sentinela-2093534396923660.aws.databricksapps.com" target="_blank">https://sentinela-2093534396923660.aws.databricksapps.com</a></li>
+<li>Peça para as pessoas abrirem o <b>Banco de dossiês</b> e <b>abrirem o caso da calibração</b>. Passe o <b>número do
+caso</b> para todos na reunião (por exemplo, <code>2026-12</code>) e confirme que todo mundo conseguiu abrir.</li>
+<li>Faça uma <b>pequena leitura do caso</b>, explicando o cenário de modo geral.</li>
+<li>Informe que os participantes serão <b>divididos em 2 grupos aleatórios</b> e enviados para salas separadas para
+resolver o caso.</li>
+</ol>
+
+<h3>Etapa 2: Resolução do Caso (11 minutos)</h3>
+<p>O tempo é a média geral de um caso real.</p>
+<ol>
+<li>Cada grupo vai para a sua sala. Dentro dela, <b>todos têm autonomia para participar</b> da resolução.</li>
+<li>Os dois grupos abrem o <b>mesmo caso original</b> (o número passado na introdução). Não precisa duplicar nada: cada
+grupo trabalha na sua própria tela, e um não interfere no outro.</li>
+<li><b>Só uma pessoa</b> do grupo preenche os campos da aba <b>Resolução do Caso</b>: parecer, alíneas,
+jurisprudências, razões e diligência.</li>
+<li>Quando terminarem, e com <b>todos os campos da aba preenchidos</b>, clique em <b>Salvar informações do
+caso</b> e depois em <b>Baixar Resolução do Caso via PDF</b>. O salvar guarda os dados só na tela do grupo, para
+gerar o PDF.</li>
+<li>Passados os 11 minutos, <b>todos voltam para a sala principal</b>.</li>
+</ol>
+
+<h3>Etapa 3: Avaliação de Qualidade (10 minutos)</h3>
+<ol>
+<li>Na sala principal, os grupos <b>trocam entre si os PDFs da resolução do caso</b>.</li>
+<li>Cada grupo volta para a sua sala e tem <b>10 minutos para corrigir o caso do outro grupo</b>, lendo o PDF que
+recebeu e preenchendo a aba <b>Avaliação de Qualidade</b> do caso (na mesma tela em que o grupo trabalhou): marque os
+critérios, escreva o feedback, clique em <b>Salvar Avaliação</b> e baixe o <b>PDF da avaliação</b>.</li>
+<li>Depois de realizado, todos <b>voltam para a sala principal</b>.</li>
+</ol>
+
+<h3>Etapa 4: Gabarito e Comentários Finais (5 minutos)</h3>
+<ol>
+<li>Cada grupo <b>escolhe um integrante</b> para falar.</li>
+<li>Esse integrante comenta <b>primeiro como foi a resolução do caso</b> e, depois, <b>como ficou a avaliação de
+qualidade do outro grupo</b>. Isso vale para os dois grupos.</li>
+<li>Por fim, <b>quem levou o caso passa o gabarito</b> e a calibração está finalizada.</li>
+</ol>
+
+<div class="sx-man-aviso"><b class="t">Lembretes</b>
+Antes de salvar a Resolução ou a Avaliação, confira as informações e preencha todos os campos. Depois de salvo, a
+aba fica bloqueada (dá para usar <b>Reabrir para edição</b> se precisar mexer).<br>
+<b>Nada da Resolução nem da Avaliação fica gravado no banco.</b> Baixe os PDFs antes de fechar ou atualizar a
+página, senão os dados se perdem.</div>
 </div>
 """
 
@@ -267,8 +334,8 @@ PASSOS_DEPOIS_DE_GERAR: List[Passo] = [
     ("Gerar o dossiê", "Com tudo conferido e os campos com ★ preenchidos, clique em <b>Gerar dossiê do caso</b>. Se faltar algo obrigatório, o Sentinela avisa quais são.", "a08_gerar.png"),
     ("Dossiê salvo", "O caso recebe o próximo número da sequência (por exemplo, <code>2026-3</code>) e é salvo no Banco de Dossiês. Clique para abrir o dossiê.", "a09_dossie_salvo.png"),
     ("As três abas", "O dossiê abre em <b>Informações do Caso</b>, que mostra só o que foi preenchido.", "a10_dossie_abas.png"),
-    ("Resolução do Caso", "Preencha parecer, alíneas, jurisprudências, razões e diligência. No fim da aba tem <b>um único botão de salvar</b>, com o aviso para conferir tudo antes, e o <b>Baixar Resolução do Caso via PDF</b> logo abaixo (ele libera depois de salvar).", "a11_resolucao.png"),
-    ("Avaliação de Qualidade", "Marque os critérios, escreva o feedback e clique em <b>Salvar Avaliação</b>. Aqui ficam o PDF da avaliação e o <b>Baixar PDF Completo (3 Abas)</b>. Depois de salvar, use <b>Reabrir para edição</b> se precisar mexer.", "a12_avaliacao.png"),
+    ("Resolução do Caso", "Preencha parecer, alíneas, jurisprudências, razões e diligência. No fim da aba tem <b>um único botão de salvar</b>, com o aviso para conferir tudo antes, e o <b>Baixar Resolução do Caso via PDF</b> logo abaixo (ele libera depois de salvar). O salvar guarda os dados só nesta tela: <b>nada vai para o banco</b>, então baixe o PDF antes de fechar a página.", "a11_resolucao.png"),
+    ("Avaliação de Qualidade", "Marque os critérios, escreva o feedback e clique em <b>Salvar Avaliação</b>. Aqui ficam o PDF da avaliação e o <b>Baixar PDF Completo (3 Abas)</b>, que sai com o que está na tela. Depois de salvar, use <b>Reabrir para edição</b> se precisar mexer. Também aqui nada é gravado no banco.", "a12_avaliacao.png"),
 ]
 
 PASSOS_ZERO: List[Passo] = [

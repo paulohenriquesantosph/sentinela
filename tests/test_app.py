@@ -20,6 +20,7 @@ import streamlit as st  # noqa: E402
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 import gravacao_sql  # noqa: E402
+import pdf_dossie  # noqa: E402
 from core import ArmazenamentoLocal, TIPOS_CASO  # noqa: E402
 from tests.test_ia import FakeLLM  # noqa: E402
 
@@ -208,23 +209,87 @@ class TestResolucaoEAvaliacao(BaseApp):
         self.clicar(at, "ver_dossie_gerado")
         return at, numero
 
-    def test_um_unico_salvar_na_resolucao_trava_tudo_e_persiste(self):
+    def abrir_caso(self, n):
+        """Outra sessão (outro grupo) abrindo o mesmo caso."""
+        at = self.app()
+        at.session_state.tela = "dossie"
+        at.session_state.caso_selecionado = n
+        at.run()
+        return at
+
+    def test_um_unico_salvar_na_resolucao_trava_so_na_tela_e_nao_grava_no_banco(self):
         at, n = self.caso_gerado()
         chaves = [b.key for b in at.button]
         self.assertEqual([k for k in chaves if k.startswith(f"salvar_{n}_") or k.startswith(f"editar_{n}_")], [])
         self.assertIn("Clique em salvar só depois de conferir", _html(at))
+        self.assertIn("nada é gravado no banco", _html(at))
         at.text_area(key=f"res_{n}_parecer").set_value("Parecer do analista.").run()
         at.selectbox(key=f"res_{n}_diligencia").set_value("Cancelar").run()
         self.clicar(at, f"salvar_caso_{n}")
-        c = self.store.carregar_caso(n)
-        self.assertEqual((c.parecer_final, c.diligencia), ("Parecer do analista.", "Cancelar"))
-        self.assertTrue(c.resolucao_travada())
-        self.assertEqual(set(c.resolucao_salva_em), {"parecer", "alineas", "jurisprudencias", "razoes_clear",
-                                                     "razoes_cancelamento", "diligencia"})
+        rasc = at.session_state.rascunhos[n]  # guardado só na sessão, para gerar o PDF
+        self.assertEqual((rasc["parecer_final"], rasc["diligencia"]), ("Parecer do analista.", "Cancelar"))
+        self.assertTrue(rasc["resolucao_bloqueada_em"])
+        self.assertEqual(set(rasc["resolucao_salva_em"]), {"parecer", "alineas", "jurisprudencias", "razoes_clear",
+                                                           "razoes_cancelamento", "diligencia"})
         self.assertTrue(at.text_area(key=f"res_{n}_parecer").disabled)
-        self.assertEqual(self.store.listar_indice()[0]["diligencia"], "Cancelar")
+        self.assertIn("Baixar Resolução do Caso via PDF", [e.proto.label for e in at.get("download_button")])
+        # nada foi para o banco: o caso gravado continua sem Resolução
+        c = self.store.carregar_caso(n)
+        self.assertEqual((c.parecer_final, c.diligencia, c.resolucao_bloqueada_em), ("", "", ""))
+        self.assertEqual(self.store.listar_indice()[0]["diligencia"], "Pendente")
+        # reabrir libera a edição
         self.clicar(at, f"reabrir_{n}")
-        self.assertFalse(self.store.carregar_caso(n).resolucao_travada())
+        self.assertFalse(at.text_area(key=f"res_{n}_parecer").disabled)
+        self.assertFalse(at.session_state.rascunhos[n]["resolucao_bloqueada_em"])
+
+    def test_dois_grupos_no_mesmo_caso_nao_se_misturam(self):
+        at1, n = self.caso_gerado()
+        at2 = self.abrir_caso(n)
+        at1.text_area(key=f"res_{n}_parecer").set_value("Parecer do grupo 1.").run()
+        self.clicar(at1, f"salvar_caso_{n}")
+        at2.text_area(key=f"res_{n}_parecer").set_value("Parecer do grupo 2.").run()
+        self.clicar(at2, f"salvar_caso_{n}")
+        self.assertEqual(at1.session_state.rascunhos[n]["parecer_final"], "Parecer do grupo 1.")
+        self.assertEqual(at2.session_state.rascunhos[n]["parecer_final"], "Parecer do grupo 2.")
+        self.assertEqual(self.store.carregar_caso(n).parecer_final, "")
+        # um terceiro acesso ao caso original abre em branco
+        at3 = self.abrir_caso(n)
+        self.assertEqual(at3.text_area(key=f"res_{n}_parecer").value, "")
+        self.assertFalse(at3.text_area(key=f"res_{n}_parecer").disabled)
+        # e a avaliação de um grupo também não aparece para o outro
+        self.clicar(at1, f"salvar_av_{n}")
+        self.assertTrue(at1.session_state.rascunhos[n]["scorecard_salvo_em"])
+        self.assertEqual(at2.session_state.rascunhos[n]["scorecard_salvo_em"], "")
+
+    def test_cache_do_pdf_nao_mistura_os_grupos(self):
+        """O cache de PDF é compartilhado entre as sessões: cada grupo recebe o PDF do que digitou."""
+        at1, n = self.caso_gerado()
+        at2 = self.abrir_caso(n)
+        st.cache_data.clear()
+        gerados = []
+        original = pdf_dossie.gerar_pdf
+        with mock.patch.object(pdf_dossie, "gerar_pdf", side_effect=lambda c, e="completo", g=None: (
+                gerados.append((e, c.parecer_final)), original(c, e))[1]):
+            at1.text_area(key=f"res_{n}_parecer").set_value("Parecer do grupo 1.").run()
+            self.clicar(at1, f"salvar_caso_{n}")
+            at2.text_area(key=f"res_{n}_parecer").set_value("Parecer do grupo 2.").run()
+            self.clicar(at2, f"salvar_caso_{n}")
+        self.assertIn(("resolucao", "Parecer do grupo 1."), gerados)
+        self.assertIn(("resolucao", "Parecer do grupo 2."), gerados)  # não veio do cache do outro grupo
+        self.assertIn(("completo", "Parecer do grupo 2."), gerados)
+
+    def test_pdf_completo_sai_com_o_que_esta_na_tela(self):
+        at, n = self.caso_gerado()
+        at.text_area(key=f"res_{n}_parecer").set_value("Parecer único do grupo.").run()
+        self.clicar(at, f"salvar_caso_{n}")
+        at.text_area(key=f"av_{n}_feedback").set_value("Feedback do grupo.").run()
+        gerados = []
+        st.cache_data.clear()  # o PDF é guardado em cache por (caso, aba, conteúdo): força gerar de novo
+        original = pdf_dossie.gerar_pdf
+        with mock.patch.object(pdf_dossie, "gerar_pdf", side_effect=lambda c, e="completo", g=None: (
+                gerados.append((e, c.parecer_final, c.scorecard_feedback)), original(c, e))[1]):
+            at.run()
+        self.assertIn(("completo", "Parecer único do grupo.", "Feedback do grupo."), gerados)
 
     def test_ordem_dos_botoes_e_pdf_completo_so_na_avaliacao(self):
         for indice, tipo in ((0, "PF"), (2, "Cripto"), (3, "NuInvest")):
@@ -260,16 +325,16 @@ class TestResolucaoEAvaliacao(BaseApp):
         at, n = self.caso_gerado(2)
         at.text_area(key=f"res_{n}_anexos").set_value("Extrato da exchange\nComprovante de residência\n\n").run()
         self.clicar(at, f"salvar_caso_{n}")
-        c = self.store.carregar_caso(n)
-        self.assertEqual(c.lista_anexos(), ["Extrato da exchange", "Comprovante de residência"])
-        self.assertTrue(c.resolucao_travada())
-        self.assertEqual(set(c.resolucao_salva_em), {"parecer", "alineas", "jurisprudencias", "razoes_clear",
-                                                     "razoes_cancelamento", "anexos", "diligencia"})
+        rasc = at.session_state.rascunhos[n]
+        self.assertEqual(rasc["anexos"].strip().splitlines()[:2], ["Extrato da exchange", "Comprovante de residência"])
+        self.assertTrue(rasc["resolucao_bloqueada_em"])
+        self.assertEqual(set(rasc["resolucao_salva_em"]), {"parecer", "alineas", "jurisprudencias", "razoes_clear",
+                                                           "razoes_cancelamento", "anexos", "diligencia"})
         self.assertTrue(at.text_area(key=f"res_{n}_anexos").disabled)
-        self.assertTrue(self.store.carregar_pdf(n).startswith(b"%PDF"))
+        self.assertEqual(self.store.carregar_caso(n).anexos, "")  # nada gravado no banco
         self.assertIn("Baixar Resolução do Caso via PDF", [e.proto.label for e in at.get("download_button")])
 
-    def test_avaliacao_nota_por_categoria_e_persistencia(self):
+    def test_avaliacao_nota_por_categoria_e_so_na_tela(self):
         at, n = self.caso_gerado()
         from opcoes import SCORECARD_NUPAG
         cc, bc, bi = SCORECARD_NUPAG[0], SCORECARD_NUPAG[1], SCORECARD_NUPAG[3]
@@ -280,15 +345,17 @@ class TestResolucaoEAvaliacao(BaseApp):
         self.assertIn("70%", _html(at))
         at.text_area(key=f"av_{n}_feedback").set_value("Faltou detalhar os saques.").run()
         self.clicar(at, f"salvar_av_{n}")
-        c = self.store.carregar_caso(n)
-        self.assertEqual(c.nota_qualidade(), 70)
-        self.assertEqual(len(c.scorecard_drivers_marcados), 4)
-        self.assertEqual(c.scorecard_feedback, "Faltou detalhar os saques.")
-        self.assertTrue(c.scorecard_salvo_em)
+        rasc = at.session_state.rascunhos[n]
+        self.assertEqual(len(rasc["scorecard_drivers_marcados"]), 4)
+        self.assertEqual(rasc["scorecard_feedback"], "Faltou detalhar os saques.")
+        self.assertTrue(rasc["scorecard_salvo_em"])
         self.assertTrue(at.button(key=f"bloq_av_{n}").disabled)
         self.assertTrue(at.checkbox(key=f"av_{n}_{cc['categoria']}_0").disabled)
+        self.assertIn("70%", _html(at))
+        c = self.store.carregar_caso(n)  # nada foi para o banco
+        self.assertEqual((c.scorecard_drivers_marcados, c.scorecard_feedback, c.scorecard_salvo_em), ([], "", ""))
         self.clicar(at, f"reabrir_av_{n}")
-        self.assertFalse(self.store.carregar_caso(n).scorecard_salvo_em)
+        self.assertFalse(at.session_state.rascunhos[n]["scorecard_salvo_em"])
         self.assertEqual(at.button(key=f"salvar_av_{n}").label, "Salvar Avaliação")
 
 
@@ -316,7 +383,11 @@ class TestManual(BaseApp):
                 for trecho in ("Informações do KYC do cliente", "Resumo das Movimentações", "Timeline de transações",
                                "Marque os atalhos", "Rápida Evasão"):
                     self.assertIn(trecho, corpo)
-        self.assertIn("Em breve", _html(at))  # a seção 6 é o espaço reservado
+        corpo = _html(at)  # a seção 6 traz o roteiro da calibração
+        for trecho in ("5 minutos", "11 minutos", "10 minutos", "Gabarito e Comentários Finais",
+                       "sentinela-2093534396923660.aws.databricksapps.com", "divididos em 2 grupos aleatórios",
+                       "nada da resolução nem da avaliação fica gravado no banco"):
+            self.assertIn(trecho.lower(), corpo.lower())
 
     def test_todo_passo_do_manual_tem_o_seu_print(self):
         import manual
@@ -511,7 +582,8 @@ class TestGravacaoNaBase(BaseApp):
             at.text_area(key=f"res_{numero}_parecer").set_value("Parecer.").run()
             self.clicar(at, f"salvar_caso_{numero}")
             self.assertEqual(len(fake.comandos), n)
-            self.assertEqual(self.store.carregar_caso(numero).parecer_final, "Parecer.")  # segue só nos arquivos
+            self.assertEqual(at.session_state.rascunhos[numero]["parecer_final"], "Parecer.")  # só na tela
+            self.assertEqual(self.store.carregar_caso(numero).parecer_final, "")  # nem nos arquivos
 
     def test_botao_do_dossie_mostra_o_que_esta_na_base(self):
         fake = self._fake()
