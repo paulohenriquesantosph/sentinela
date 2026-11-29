@@ -65,7 +65,7 @@ def caso(numero="2026-AAA111", nome="Ana", criado="2026-10-05T10:00:00", tipo="P
 
 
 class TestNumeroDoCaso(unittest.TestCase):
-    ANO = core.datetime.now().year
+    ANO = core.ano_do_caso()
 
     def test_volume_numera_em_sequencia(self):
         s, arq = novo()
@@ -92,10 +92,29 @@ class TestNumeroDoCaso(unittest.TestCase):
             s.salvar_caso(core.Caso(numero_caso=f"{self.ANO}-9", tipo_caso="Pessoa Física (PF)"))
             self.assertEqual(s.reservar_numero_caso(), f"{self.ANO}-10")
 
+    def test_ano_novo_continua_a_contagem_no_horario_de_brasilia(self):
+        from datetime import datetime, timezone
+        from zoneinfo import ZoneInfo
+        s, _ = novo()
+        s.salvar_caso(caso(numero="2026-41"))
+
+        class Relogio(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2027, 1, 1, 0, 30, tzinfo=ZoneInfo("America/Sao_Paulo")).astimezone(tz)
+
+        with mock.patch.object(core, "datetime", Relogio):
+            self.assertEqual(core.ano_do_caso(), 2027)
+            self.assertEqual(s.reservar_numero_caso(), "2027-42")
+            self.assertEqual(s.reservar_numero_caso(), "2027-43")
+        with mock.patch.object(core, "datetime", type("R", (datetime,), {"now": classmethod(
+                lambda cls, tz=None: datetime(2026, 12, 31, 23, 30, tzinfo=ZoneInfo("America/Sao_Paulo")).astimezone(tz))})):
+            self.assertEqual(core.ano_do_caso(), 2026)
+
     def test_sequencia_do_numero(self):
-        self.assertEqual(core.sequencia_do_numero("2026-12", 2026), 12)
-        self.assertEqual(core.sequencia_do_numero("2025-12", 2026), 0)
-        self.assertEqual(core.sequencia_do_numero("2026-8058FB", 2026), 0)
+        self.assertEqual(core.sequencia_do_numero("2026-12"), 12)
+        self.assertEqual(core.sequencia_do_numero("2025-12"), 12)
+        self.assertEqual(core.sequencia_do_numero("2026-8058FB"), 0)
 
 
 class TestArmazenamentoVolume(unittest.TestCase):

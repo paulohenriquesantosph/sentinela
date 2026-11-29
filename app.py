@@ -70,6 +70,7 @@ DEFAULTS: Dict[str, Any] = {
     "dossie_voltar": "banco",
     "gerado_numero": None,
     "banco_modo": "",
+    "banco_pagina": 0,
     "banco_termo": "",
     "ia_avisos": [],
     "ia_erro": "",
@@ -1128,22 +1129,6 @@ def _res_ler_widgets(caso: Caso, secao: str) -> None:
         caso.diligencia = v if v in DILIGENCIAS else ""
 
 
-def _salvar_secao(numero: str, secao: str) -> None:
-    caso = store.carregar_caso(numero)
-    if not caso:
-        return
-    _res_ler_widgets(caso, secao)
-    caso.resolucao_salva_em[secao] = agora_iso()
-    _persistir(caso)
-
-
-def _editar_secao(numero: str, secao: str) -> None:
-    caso = store.carregar_caso(numero)
-    if caso:
-        caso.resolucao_salva_em.pop(secao, None)
-        _persistir(caso)
-
-
 def _salvar_caso_inteiro(numero: str) -> None:
     caso = store.carregar_caso(numero)
     if not caso:
@@ -1171,38 +1156,14 @@ def _bloqueada(caso: Caso, secao: str) -> bool:
 
 def _secao_resolucao(caso: Caso, secao: str, titulo: str, rotulo_pendente: str, corpo_fn, caixa_pendente="pend",
                      vazio_ok: bool = False) -> None:
-    """Cartão de uma seção da Resolução: título, caixa (pendente/preenchida), corpo, Salvar."""
-    n = caso.numero_caso
+    """Cartão de uma seção da Resolução: título, caixa (pendente/preenchida) e corpo. O salvamento é um só,
+    no fim da aba (`_barra_salvar_resolucao`)."""
     travada = _bloqueada(caso, secao)
-    em = caso.resolucao_salva_em.get(secao, "")
     with estilo.cartao():
         estilo.titulo_secao(titulo)
         with estilo.caixa("ok" if travada else caixa_pendente):
             estilo.rotulo_estado("Preenchido e bloqueado na calibração do time" if travada else rotulo_pendente, travada)
             corpo_fn(travada)
-            with estilo.variante("sm"):
-                st.button("Salvar", key=f"salvar_{n}_{secao}", type="secondary", disabled=travada,
-                          on_click=_salvar_secao, args=(n, secao))
-            if em:
-                estilo.salvo_em(f"{_resumo_secao(caso, secao)}Salvo em {_quando(em)}.")
-            if em and not caso.resolucao_bloqueada_em:
-                with estilo.variante("lnk"):
-                    st.button("Editar", key=f"editar_{n}_{secao}", on_click=_editar_secao, args=(n, secao))
-
-
-def _resumo_secao(caso: Caso, secao: str) -> str:
-    if secao == "jurisprudencias":
-        return f"{len(caso.jurisprudencias_selecionadas)} selecionada(s) — "
-    if secao == "razoes_clear":
-        return f"{len(caso.razoes_clear_selecionadas)} selecionada(s) — "
-    if secao == "razoes_cancelamento":
-        return f"{len(caso.razoes_cancelamento_selecionadas)} selecionada(s) — "
-    if secao == "anexos":
-        n = len(caso.lista_anexos())
-        return f"{n} anexo(s) — " if n else "Nenhum anexo — "
-    if secao == "diligencia" and caso.diligencia:
-        return f"{caso.diligencia} — "
-    return ""
 
 
 def _checkboxes(caso: Caso, prefixo: str, opcoes: List[str], marcadas: List[str], travada: bool) -> None:
@@ -1212,31 +1173,32 @@ def _checkboxes(caso: Caso, prefixo: str, opcoes: List[str], marcadas: List[str]
         st.checkbox(o, key=chave, disabled=travada)
 
 
+AVISO_SALVAR = ("Clique em salvar só depois de conferir as informações do caso e de preencher todos os campos. "
+                "Depois de salvo, o caso fica bloqueado.")
+
+
 def _barra_salvar_resolucao(caso: Caso) -> None:
-    """Salvar informações do caso + PDF: sempre no fim da aba, abaixo da Diligência."""
+    """Único botão de salvar da aba, no fim da página, com o aviso acima e o PDF da Resolução logo abaixo."""
     n = caso.numero_caso
     with estilo.cartao():
-        a1, a2, _ = st.columns([1.2, 1.3, 1])
-        with a1:
-            if caso.resolucao_bloqueada_em:
-                st.button("Informações salvas e bloqueadas", key=f"bloq_{n}", disabled=True)
-            else:
-                st.button("Salvar informações do caso", key=f"salvar_caso_{n}", type="primary",
-                          on_click=_salvar_caso_inteiro, args=(n,))
-        with a2:
-            if caso.resolucao_bloqueada_em:
-                pdf = _pdf_cache(n, caso.atualizado_em, "resolucao", "", caso)
-                st.download_button("Baixar versão atualizada em PDF", data=pdf, file_name=f"dossie_{n}_resolucao.pdf",
-                                   mime="application/pdf", key=f"dl_res_{n}")
-            else:
-                st.button("Baixar versão atualizada em PDF", key=f"dl_res_off_{n}", disabled=True)
         if caso.resolucao_bloqueada_em:
+            st.button("Informações salvas e bloqueadas", key=f"bloq_{n}", disabled=True)
             estilo.salvo_em(f"Caso salvo e bloqueado em {_quando(caso.resolucao_bloqueada_em)}.")
             with estilo.variante("lnk"):
                 st.button("Reabrir para edição", key=f"reabrir_{n}", on_click=_reabrir_caso, args=(n,))
+            pdf = _pdf_cache(n, caso.atualizado_em, "resolucao", "", caso)
+            st.download_button("Baixar Resolução do Caso via PDF", data=pdf, file_name=f"dossie_{n}_resolucao.pdf",
+                               mime="application/pdf", key=f"dl_res_{n}")
         else:
-            estilo.nota("O botão de PDF fica disponível depois de clicar em \"Salvar informações do caso\". "
-                        "O PDF gerado aqui inclui apenas as abas Informações do Caso e Resolução do Caso.")
+            if caso.resolucao_salva_em:  # casos antigos, com seções salvas uma a uma, ainda podem ser reabertos
+                with estilo.variante("lnk"):
+                    st.button("Reabrir para edição", key=f"reabrir_{n}", on_click=_reabrir_caso, args=(n,))
+            estilo.nota(AVISO_SALVAR)
+            st.button("Salvar informações do caso", key=f"salvar_caso_{n}", type="primary",
+                      on_click=_salvar_caso_inteiro, args=(n,))
+            st.button("Baixar Resolução do Caso via PDF", key=f"dl_res_off_{n}", disabled=True)
+            estilo.nota("O PDF fica disponível depois de salvar. Ele inclui as abas Informações do Caso e "
+                        "Resolução do Caso.")
 
 
 def _aba_resolucao(caso: Caso) -> None:
@@ -1350,26 +1312,28 @@ def _aba_avaliacao(caso: Caso) -> None:
         estilo.subtitulo("Feedback de Qualidade")
         campo("Feedback de qualidade", f"av_{n}_feedback", padrao=caso.scorecard_feedback, area=True, altura=120,
               desabilitado=travada, oculto_rotulo=True)
-        with estilo.variante("sm"):
-            st.button("Salvar avaliação", key=f"salvar_av_{n}", type="primary", disabled=travada,
-                      on_click=_salvar_avaliacao, args=(n,))
+
+    # Fim da aba: aviso, único botão de salvar, PDF desta aba e PDF completo (3 abas)
+    with estilo.cartao():
         if travada:
+            st.button("Avaliação salva e bloqueada", key=f"bloq_av_{n}", disabled=True)
             estilo.salvo_em(f"Avaliação salva em {_quando(caso.scorecard_salvo_em)}. Nota final: {formatar_nota(nota)}.")
             with estilo.variante("lnk"):
-                st.button("Editar avaliação", key=f"editar_av_{n}", on_click=_reabrir_avaliacao, args=(n,))
-
-    # PDF só desta aba, com o que está na tela; fica no fim da aba, abaixo da avaliação
-    with estilo.cartao():
+                st.button("Reabrir para edição", key=f"reabrir_av_{n}", on_click=_reabrir_avaliacao, args=(n,))
+        else:
+            estilo.nota(AVISO_SALVAR)
+            st.button("Salvar Avaliação", key=f"salvar_av_{n}", type="primary", on_click=_salvar_avaliacao, args=(n,))
         tmp = Caso.from_dict(caso.to_dict())
         tmp.scorecard_drivers_marcados = marcados
         tmp.scorecard_feedback = feedback_atual
         extra = "|".join(sorted(marcados)) + "||" + feedback_atual
         pdf = _pdf_cache(n, caso.atualizado_em, "avaliacao", extra, tmp)
-        c1, _ = st.columns([1.4, 1.6])
-        with c1:
-            st.download_button("Baixar versão atualizada em PDF", data=pdf, file_name=f"dossie_{n}_avaliacao.pdf",
-                               mime="application/pdf", key=f"dl_av_{n}")
-        estilo.nota("O PDF gerado aqui inclui apenas o conteúdo desta aba (Avaliação de Qualidade).")
+        st.download_button("Baixar Avaliação de Qualidade via PDF", data=pdf, file_name=f"dossie_{n}_avaliacao.pdf",
+                           mime="application/pdf", key=f"dl_av_{n}")
+        completo = store.carregar_pdf(n)
+        if completo:
+            st.download_button("Baixar PDF Completo (3 Abas)", data=completo, file_name=f"dossie_{n}.pdf",
+                               mime="application/pdf", key=f"dl_completo_{n}")
 
 
 def _esc(texto: str) -> str:
@@ -1410,15 +1374,9 @@ def tela_dossie() -> None:
         _aba_resolucao(caso)
     with aba3:
         _aba_avaliacao(caso)
-    # Voltar e PDF completo ficam no fim da página, abaixo de qualquer aba
-    fim1, fim2, _ = st.columns([1.8, 2.0, 2.2])
-    with fim1, estilo.variante("topo"):
+    # Voltar fica no fim da página, abaixo de qualquer aba
+    with estilo.variante("topo"):
         st.button("← Voltar ao Sentinela", key="dossie_voltar_btn", type="primary", on_click=voltar_do_dossie)
-    with fim2, estilo.variante("topo"):
-        pdf = store.carregar_pdf(numero)
-        if pdf:
-            st.download_button("⬇ PDF completo (3 abas)", data=pdf, file_name=f"dossie_{numero}.pdf",
-                               mime="application/pdf", key=f"dl_completo_{numero}")
     st.html(f'<div class="sx-rodape">Sentinela PLD · Dossiê gerado em {_quando(caso.criado_em)} '
             '· Uso interno e confidencial</div>')
 
@@ -1431,9 +1389,36 @@ def _buscar() -> None:
     ss.caso_selecionado = None
 
 
-def _consultar_tudo() -> None:
-    ss.banco_modo = "tudo"
+POR_PAGINA = 10  # casos por página no "Banco de Dossiês - Completo"
+
+
+def _abrir_banco_completo() -> None:
+    ss.banco_pagina = 0
     ss.caso_selecionado = None
+    ir_para("banco_completo")
+
+
+def _pagina(delta: int) -> None:
+    ss.banco_pagina = max(0, int(ss.get("banco_pagina") or 0) + delta)
+
+
+def _voltar_ao_banco() -> None:
+    ss.banco_modo = ""
+    ss.banco_pagina = 0
+    ir_para("banco")
+
+
+def _rotulo_caso(item: Dict[str, Any]) -> str:
+    """Só o número e o nome do cliente (sem tipo nem status)."""
+    nome = (item.get("nome_cliente") or "").strip()
+    return f"{item['numero_caso']}  —  {nome}" if nome else str(item["numero_caso"])
+
+
+def _lista_de_casos(itens: List[Dict[str, Any]], origem: str) -> None:
+    with estilo.variante("linhas"):
+        for item in itens:
+            st.button(_rotulo_caso(item), key=f"abrir_{item['numero_caso']}", type="secondary",
+                      on_click=ver_dossie, args=(item["numero_caso"], origem))
 
 
 def _casos_salvos() -> List[Dict[str, Any]]:
@@ -1462,39 +1447,47 @@ def tela_banco() -> None:
         campo("Consultar por número do caso", "banco_termo", ph="Ex: 2026-3E1DFA", on_change=_buscar)
     with c2:
         st.button("Buscar", key="banco_buscar", type="primary", on_click=_buscar)
-    estilo.separador_ou("ou, se não tiver o número")
     with estilo.variante("larga"):
-        st.button("Consultar banco de dados completo", key="banco_tudo", type="secondary", on_click=_consultar_tudo)
+        st.button("Banco de Dossiês - Completo", key="banco_tudo", type="secondary", on_click=_abrir_banco_completo)
 
-    modo = ss.banco_modo
     termo = (ss.get("banco_termo") or "").strip()
-    if modo == "busca" and not termo:
-        modo = ""
-    resultados: List[Dict[str, Any]] = []
-    if modo == "busca":
+    if ss.banco_modo == "busca" and termo:
         trecho = termo.lower()
         resultados = [i for i in _casos_salvos() if trecho in str(i.get("numero_caso", "")).lower()]
-        if not resultados:
+        if resultados:
+            _lista_de_casos(resultados, "banco")
+        else:
             estilo.vazio(f'Nenhum caso encontrado com o número "{termo}". Verifique o número digitado ou use '
-                         '"Consultar banco de dados completo".')
-    elif modo == "tudo":
-        resultados = _casos_salvos()
-        if not resultados:
-            estilo.vazio("Nenhum dossiê salvo ainda. Gere um caso para ele aparecer aqui.")
+                         '"Banco de Dossiês - Completo".')
     else:
-        estilo.vazio('Digite um número de caso acima e clique em "Buscar", ou clique em "Consultar banco de dados '
-                     'completo" para ver todos os dossiês salvos.')
-
-    if resultados:
-        with estilo.variante("linhas"):
-            for item in resultados:
-                nome = (item.get("nome_cliente") or "").strip()
-                rotulo = (f"{item['numero_caso']}  —  {nome}   ·   " if nome else f"{item['numero_caso']}   ·   ") + (
-                          f"{str(item.get('tipo_caso', '')).upper()}   "
-                          f"·   {item.get('diligencia', 'Pendente')}   ↗")
-                st.button(rotulo, key=f"abrir_{item['numero_caso']}", type="secondary",
-                          on_click=ver_dossie, args=(item["numero_caso"], "banco"))
+        estilo.vazio('Digite o número do caso acima e clique em "Buscar", ou abra o "Banco de Dossiês - Completo" '
+                     'para ver todos os dossiês salvos.')
     botao_voltar = st.button("← Voltar", key="banco_voltar", type="secondary", on_click=ir_para, args=("home",))
+
+
+def tela_banco_completo() -> None:
+    estilo.titulo_cartao("Gerador de Casos - Calibração", "BANCO DE DOSSIÊS - COMPLETO", pequeno=True,
+                         classe_titulo="sx-title-banco")
+    if AVISO_ARMAZENAMENTO:
+        st.warning(AVISO_ARMAZENAMENTO)
+    casos = _casos_salvos()
+    paginas = max(1, -(-len(casos) // POR_PAGINA))
+    pagina = min(max(0, int(ss.get("banco_pagina") or 0)), paginas - 1)
+    ss.banco_pagina = pagina
+    if not casos:
+        estilo.vazio("Nenhum dossiê salvo ainda. Gere um caso para ele aparecer aqui.")
+    else:
+        _lista_de_casos(casos[pagina * POR_PAGINA:(pagina + 1) * POR_PAGINA], "banco_completo")
+        estilo.dica(f"Página {pagina + 1} de {paginas} · {len(casos)} dossiê(s) no total")
+    c1, c2 = st.columns(2)
+    with c1:
+        st.button("← Página anterior", key="banco_anterior", type="secondary", disabled=pagina == 0,
+                  on_click=_pagina, args=(-1,))
+    with c2:
+        st.button("Próxima página →", key="banco_proxima", type="secondary", disabled=pagina >= paginas - 1,
+                  on_click=_pagina, args=(1,))
+    st.button("Voltar à página inicial do Banco de Dossiês", key="banco_inicio", type="secondary",
+              on_click=_voltar_ao_banco)
 
 
 def tela_manual() -> None:
@@ -1513,6 +1506,7 @@ TELAS = {
     "formulario": (tela_formulario, "formulario"),
     "dossie": (tela_dossie, "dossie"),
     "banco": (tela_banco, "banco"),
+    "banco_completo": (tela_banco_completo, "banco"),
     "manual": (tela_manual, "manual"),
 }
 _fn, _css = TELAS.get(ss.tela, TELAS["home"])

@@ -106,7 +106,10 @@ class TestNavegacao(BaseApp):
         self.clicar(at, "home_banco")
         self.assertEqual(at.session_state.tela, "banco")
         self.clicar(at, "banco_tudo")
+        self.assertEqual(at.session_state.tela, "banco_completo")
         self.assertIn("Nenhum dossiê salvo", _html(at))
+        self.clicar(at, "banco_inicio")
+        self.assertEqual(at.session_state.tela, "banco")
         at.text_input(key="banco_termo").set_value("CASO-00000000")
         self.clicar(at, "banco_buscar")
         self.assertIn('Nenhum caso encontrado com o número "CASO-00000000"', _html(at))
@@ -205,39 +208,40 @@ class TestResolucaoEAvaliacao(BaseApp):
         self.clicar(at, "ver_dossie_gerado")
         return at, numero
 
-    def test_salvar_secoes_travar_e_persistir(self):
+    def test_um_unico_salvar_na_resolucao_trava_tudo_e_persiste(self):
         at, n = self.caso_gerado()
+        chaves = [b.key for b in at.button]
+        self.assertEqual([k for k in chaves if k.startswith(f"salvar_{n}_") or k.startswith(f"editar_{n}_")], [])
+        self.assertIn("Clique em salvar só depois de conferir", _html(at))
         at.text_area(key=f"res_{n}_parecer").set_value("Parecer do analista.").run()
-        self.clicar(at, f"salvar_{n}_parecer")
-        c = self.store.carregar_caso(n)
-        self.assertEqual(c.parecer_final, "Parecer do analista.")
-        self.assertIn("parecer", c.resolucao_salva_em)
-        self.assertTrue(at.text_area(key=f"res_{n}_parecer").disabled)
         at.selectbox(key=f"res_{n}_diligencia").set_value("Cancelar").run()
         self.clicar(at, f"salvar_caso_{n}")
         c = self.store.carregar_caso(n)
-        self.assertEqual(c.diligencia, "Cancelar")
+        self.assertEqual((c.parecer_final, c.diligencia), ("Parecer do analista.", "Cancelar"))
         self.assertTrue(c.resolucao_travada())
         self.assertEqual(set(c.resolucao_salva_em), {"parecer", "alineas", "jurisprudencias", "razoes_clear",
                                                      "razoes_cancelamento", "diligencia"})
+        self.assertTrue(at.text_area(key=f"res_{n}_parecer").disabled)
         self.assertEqual(self.store.listar_indice()[0]["diligencia"], "Cancelar")
         self.clicar(at, f"reabrir_{n}")
         self.assertFalse(self.store.carregar_caso(n).resolucao_travada())
 
-    def test_botoes_de_salvar_e_pdf_ficam_depois_da_diligencia_em_todos_os_tipos(self):
+    def test_ordem_dos_botoes_e_pdf_completo_so_na_avaliacao(self):
         for indice, tipo in ((0, "PF"), (2, "Cripto"), (3, "NuInvest")):
             with self.subTest(tipo=tipo):
                 at, n = self.caso_gerado(indice)
                 chaves = [b.key for b in at.button]
-                self.assertLess(chaves.index(f"salvar_{n}_diligencia"), chaves.index(f"salvar_caso_{n}"))
-                self.assertLess(chaves.index(f"salvar_{n}_diligencia"), chaves.index(f"dl_res_off_{n}"))
-                # Voltar ao Sentinela fica no fim da página: depois dos botões de salvar/PDF e da avaliação
-                self.assertLess(chaves.index(f"dl_res_off_{n}"), chaves.index("dossie_voltar_btn"))
+                # salvar -> PDF da Resolução (abaixo do salvar) -> avaliação -> Voltar ao Sentinela
+                self.assertEqual(chaves.index(f"dl_res_off_{n}"), chaves.index(f"salvar_caso_{n}") + 1)
+                self.assertLess(chaves.index(f"dl_res_off_{n}"), chaves.index(f"salvar_av_{n}"))
                 self.assertLess(chaves.index(f"salvar_av_{n}"), chaves.index("dossie_voltar_btn"))
                 self.assertEqual(chaves[-1], "dossie_voltar_btn")
-                # a Diligência é a última seção de resolução
-                secoes = [k.split("_", 2)[2] for k in chaves if k.startswith(f"salvar_{n}_")]
-                self.assertEqual(secoes[-1], "diligencia")
+                self.assertEqual(sum(1 for k in chaves if k.startswith("dl_completo_")), 0)  # download_button não é "button"
+                html = _html(at)
+                self.assertEqual(html.count("Baixar PDF Completo (3 Abas)"), 0)
+                rotulos = [e.proto.label for e in at.get("download_button")]
+                self.assertEqual(rotulos.count("Baixar PDF Completo (3 Abas)"), 1)
+                self.assertNotIn("⬇ PDF completo (3 abas)", rotulos)
 
     def test_anexos_so_no_caso_cripto(self):
         at, n = self.caso_gerado(0)
@@ -249,28 +253,21 @@ class TestResolucaoEAvaliacao(BaseApp):
         campo = at.text_area(key=f"res_{n}_anexos")
         self.assertIn("Informe se você irá anexar algum documento e qual para este caso "
                       "(apenas a descrição e um anexo por linha)", campo.placeholder)
-        chaves = [b.key for b in at.button]
-        self.assertLess(chaves.index(f"salvar_{n}_razoes_cancelamento"), chaves.index(f"salvar_{n}_anexos"))
-        self.assertLess(chaves.index(f"salvar_{n}_anexos"), chaves.index(f"salvar_{n}_diligencia"))
+        chaves = [w.key for w in at.text_area]
+        self.assertIn(f"res_{n}_anexos", chaves)
 
-    def test_anexos_salvar_travar_editar_e_pdf(self):
+    def test_anexos_salvar_travar_e_pdf(self):
         at, n = self.caso_gerado(2)
         at.text_area(key=f"res_{n}_anexos").set_value("Extrato da exchange\nComprovante de residência\n\n").run()
-        self.clicar(at, f"salvar_{n}_anexos")
-        c = self.store.carregar_caso(n)
-        self.assertEqual(c.lista_anexos(), ["Extrato da exchange", "Comprovante de residência"])
-        self.assertIn("anexos", c.resolucao_salva_em)
-        self.assertTrue(at.text_area(key=f"res_{n}_anexos").disabled)
-        self.assertIn("2 anexo(s)", _html(at))
-        self.clicar(at, f"editar_{n}_anexos")
-        self.assertNotIn("anexos", self.store.carregar_caso(n).resolucao_salva_em)
         self.clicar(at, f"salvar_caso_{n}")
         c = self.store.carregar_caso(n)
+        self.assertEqual(c.lista_anexos(), ["Extrato da exchange", "Comprovante de residência"])
         self.assertTrue(c.resolucao_travada())
         self.assertEqual(set(c.resolucao_salva_em), {"parecer", "alineas", "jurisprudencias", "razoes_clear",
                                                      "razoes_cancelamento", "anexos", "diligencia"})
+        self.assertTrue(at.text_area(key=f"res_{n}_anexos").disabled)
         self.assertTrue(self.store.carregar_pdf(n).startswith(b"%PDF"))
-
+        self.assertIn("Baixar Resolução do Caso via PDF", [e.proto.label for e in at.get("download_button")])
 
     def test_avaliacao_nota_por_categoria_e_persistencia(self):
         at, n = self.caso_gerado()
@@ -288,6 +285,59 @@ class TestResolucaoEAvaliacao(BaseApp):
         self.assertEqual(len(c.scorecard_drivers_marcados), 4)
         self.assertEqual(c.scorecard_feedback, "Faltou detalhar os saques.")
         self.assertTrue(c.scorecard_salvo_em)
+        self.assertTrue(at.button(key=f"bloq_av_{n}").disabled)
+        self.assertTrue(at.checkbox(key=f"av_{n}_{cc['categoria']}_0").disabled)
+        self.clicar(at, f"reabrir_av_{n}")
+        self.assertFalse(self.store.carregar_caso(n).scorecard_salvo_em)
+        self.assertEqual(at.button(key=f"salvar_av_{n}").label, "Salvar Avaliação")
+
+
+class TestManual(BaseApp):
+    def test_menu_do_manual_tem_as_seis_secoes_e_o_espaco_da_calibracao(self):
+        import manual
+        at = self.app()
+        at.session_state.tela = "manual"
+        at.run()
+        radio = at.radio(key="manual_secao")
+        self.assertEqual(len(radio.options), 6)
+        # o rótulo leva uma barra invertida depois do número (senão o Markdown o transforma em lista)
+        self.assertTrue(radio.options[0].replace("\\", "").startswith("1. Sentinela PLD"))
+        self.assertTrue(radio.options[-1].endswith("Formato Sugerido de Calibração - Sentinela PLD"))
+        esperado = {
+            1: "Sentinela PLD: o que é?", 2: "Fluxo de Telas do Sentinela", 3: "Como criar um caso do zero",
+            4: "Como criar um caso via instruções automáticas", 5: "Resumo das Movimentações",
+            6: "Formato Sugerido de Calibração - Sentinela PLD"}
+        for i, (opcao, _) in enumerate(manual.MENU, 1):
+            at.radio(key="manual_secao").set_value(opcao).run()
+            self.assertFalse(at.exception)
+            self.assertIn(esperado[i].lower(), _html(at).lower(), opcao)
+            if i == 5:
+                corpo = _html(at)
+                for trecho in ("Informações do KYC do cliente", "Resumo das Movimentações", "Timeline de transações",
+                               "Marque os atalhos", "Rápida Evasão"):
+                    self.assertIn(trecho, corpo)
+        self.assertIn("Em breve", _html(at))  # a seção 6 é o espaço reservado
+
+    def test_todo_passo_do_manual_tem_o_seu_print(self):
+        import manual
+        usados = set()
+        for _, partes in manual.MENU:
+            for _, passos in partes:
+                for titulo, texto, imagem in passos:
+                    self.assertTrue(imagem and (manual.IMAGENS_DIR / imagem).is_file(), f"sem print: {titulo}")
+                    usados.add(imagem)
+        self.assertGreaterEqual(len(usados), 30)
+        self.assertFalse(list(manual.IMAGENS_DIR.parent.glob("videos/*.gif")), "os GIFs antigos foram trocados pelos prints")
+
+    def test_manual_mostra_passos_numerados_com_print(self):
+        at = self.app()
+        at.session_state.tela = "manual"
+        at.run()
+        at.radio(key="manual_secao").set_value(
+            "4. Como Criar um Caso via Instruções Automáticas").run()
+        self.assertIn("Passo a passo com prints", _html(at))
+        self.assertIn("O que o Sentinela entendeu", _html(at))
+        self.assertGreaterEqual(len(at.get("imgs")), 10)
 
 
 class TestHome(BaseApp):
@@ -459,7 +509,6 @@ class TestGravacaoNaBase(BaseApp):
             # Resolução e Avaliação NÃO gravam nada
             self.clicar(at, "ver_dossie_gerado")
             at.text_area(key=f"res_{numero}_parecer").set_value("Parecer.").run()
-            self.clicar(at, f"salvar_{numero}_parecer")
             self.clicar(at, f"salvar_caso_{numero}")
             self.assertEqual(len(fake.comandos), n)
             self.assertEqual(self.store.carregar_caso(numero).parecer_final, "Parecer.")  # segue só nos arquivos
@@ -509,6 +558,50 @@ class TestGravacaoNaBase(BaseApp):
             chaves = [b.key for b in at.button]
             self.assertIn("abrir_2026-SO-NA-BASE", chaves)
             self.assertEqual(chaves.count(f"abrir_{numero}"), 1)  # sem duplicar o que está nos dois lugares
+
+    def test_banco_completo_pagina_de_10_em_10_e_mostra_so_numero_e_nome(self):
+        linhas = [[f"2026-{n}", f"Cliente {n}", "Cripto", f"2026-10-{n:02d}T10:00:00"] for n in range(1, 26)]
+        with mock.patch.dict(os.environ, {"SENTINELA_SQL_WAREHOUSE_ID": "wh1"}), \
+                mock.patch.object(gravacao_sql, "consultor_databricks", return_value=lambda sql, p: linhas):
+            at = self.app()
+            at.session_state.tela = "banco"
+            at.run()
+            self.clicar(at, "banco_tudo")
+            abrir = lambda: [b for b in at.button if (b.key or "").startswith("abrir_")]  # noqa: E731
+            self.assertEqual(len(abrir()), 10)
+            self.assertEqual(abrir()[0].label, "2026-25  —  Cliente 25")  # mais recente primeiro
+            for b in abrir():
+                self.assertNotIn("Pendente", b.label)
+                self.assertNotIn("CRIPTO", b.label.upper())
+            self.assertIn("Página 1 de 3", _html(at))
+            self.assertTrue(at.button(key="banco_anterior").disabled)
+            self.clicar(at, "banco_proxima")
+            self.assertEqual(abrir()[0].label, "2026-15  —  Cliente 15")
+            self.clicar(at, "banco_proxima")
+            self.assertEqual(len(abrir()), 5)
+            self.assertTrue(at.button(key="banco_proxima").disabled)
+            self.assertIn("Página 3 de 3", _html(at))
+            self.clicar(at, "banco_anterior")
+            self.assertIn("Página 2 de 3", _html(at))
+            self.clicar(at, "banco_inicio")
+            self.assertEqual(at.session_state.tela, "banco")
+            self.clicar(at, "banco_tudo")
+            self.assertIn("Página 1 de 3", _html(at))  # abre sempre na primeira página
+
+    def test_abrir_caso_do_banco_completo_volta_para_a_mesma_pagina(self):
+        linhas = [[f"2026-{n}", f"Cliente {n}", "Cripto", f"2026-10-{n:02d}T10:00:00"] for n in range(1, 26)]
+        with mock.patch.dict(os.environ, {"SENTINELA_SQL_WAREHOUSE_ID": "wh1"}), \
+                mock.patch.object(gravacao_sql, "consultor_databricks", return_value=lambda sql, p: linhas), \
+                mock.patch.object(gravacao_sql, "carregar_se_configurado", return_value=("erro", None, "x")):
+            at = self.app()
+            at.session_state.tela = "banco"
+            at.run()
+            self.clicar(at, "banco_tudo")
+            self.clicar(at, "banco_proxima")
+            self.clicar(at, "abrir_2026-15")
+            self.assertEqual(at.session_state.tela, "dossie")
+            self.assertEqual(at.session_state.dossie_voltar, "banco_completo")
+            self.assertEqual(at.session_state.banco_pagina, 1)
 
     def test_busca_por_numero_encontra_caso_que_so_esta_na_base(self):
         linhas = [["2026-SO-NA-BASE", "Maria da Base", "Cripto", "2099-01-01T10:00:00"]]

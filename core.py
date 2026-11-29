@@ -90,9 +90,19 @@ def agora_iso() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
-def sequencia_do_numero(numero: str, ano: int) -> int:
-    """Sequência de um número no formato ANO-N (2026-7 -> 7); 0 se for de outro ano ou de outro formato."""
-    m = re.fullmatch(rf"{ano}-(\d+)", str(numero or "").strip())
+def ano_do_caso() -> int:
+    """Ano do número do caso, pelo horário de Brasília (o servidor do app costuma estar em UTC)."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("America/Sao_Paulo")).year
+    except Exception:  # noqa: BLE001 - sem base de fusos, usa o relógio local
+        return datetime.now().year
+
+
+def sequencia_do_numero(numero: str) -> int:
+    """Sequência de um número no formato ANO-N (2026-7 -> 7); 0 se for de outro formato (ex.: 2026-8058FB).
+    A contagem é contínua entre os anos: o primeiro caso de 2027 continua de onde o de 2026 parou."""
+    m = re.fullmatch(r"\d{4}-(\d+)", str(numero or "").strip())
     return int(m.group(1)) if m else 0
 
 
@@ -974,11 +984,11 @@ class ArmazenamentoLocal:
     def reservar_numero_caso(self) -> str:
         """Próximo número do caso no formato ANO-N (2026-1, 2026-2, ...). O número é reservado criando um
         arquivo com O_EXCL, então duas gerações simultâneas nunca recebem o mesmo."""
-        ano = datetime.now().year
+        ano = ano_do_caso()
         pasta = os.path.join(self.base_dir, "reservas")
         os.makedirs(pasta, exist_ok=True)
         usados = [i.get("numero_caso", "") for i in self._ler_indice()] + os.listdir(pasta)
-        n = max([sequencia_do_numero(u.removesuffix(".txt"), ano) for u in usados] + [0]) + 1
+        n = max([sequencia_do_numero(u.removesuffix(".txt")) for u in usados] + [0]) + 1
         while True:
             try:
                 os.close(os.open(os.path.join(pasta, f"{ano}-{n}.txt"), os.O_CREAT | os.O_EXCL | os.O_WRONLY))

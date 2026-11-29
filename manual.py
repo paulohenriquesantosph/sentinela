@@ -1,7 +1,8 @@
-"""Manual do usuário do Sentinela: como funciona, comandos rápidos e tutoriais animados (HTML estático)."""
+"""Manual do usuário do Sentinela: menu com as seções, comandos rápidos e tutoriais com texto e prints (HTML estático)."""
 from __future__ import annotations
 
 from pathlib import Path
+from typing import List, Tuple
 
 import streamlit as st
 
@@ -22,70 +23,110 @@ CSS_MANUAL = """
 .sx-man th{ background:rgba(62,42,99,.10); font-family:var(--mono); font-size:11.5px; letter-spacing:.08em; text-transform:uppercase; }
 .sx-man pre{ font-family:var(--mono); font-size:12.5px; background:rgba(25,21,31,.06); border-radius:8px;
   padding:10px 12px; margin:8px 0; white-space:pre-wrap; }
+.sx-man .sx-man-fluxo{ margin:10px 0; padding:10px 12px; border-radius:8px; background:rgba(62,42,99,.08);
+  font-family:var(--mono); font-size:12.5px; line-height:1.9; }
+[data-testid="stRadio"] label, [data-testid="stRadio"] label p{ text-align:left !important; justify-content:flex-start; }
+.sx-man h4{ font-family:var(--display); font-size:15px; color:var(--purple-deep); margin:22px 0 4px; }
+.sx-man .sx-man-passo-n{ display:inline-block; min-width:26px; padding:1px 8px; margin-right:8px; border-radius:12px;
+  background:var(--purple-deep); color:#fff; font-family:var(--mono); font-size:12px; text-align:center; }
+.sx-man .sx-man-vazio{ margin:14px 0; padding:22px 16px; border:2px dashed var(--purple-soft); border-radius:10px;
+  text-align:center; color:var(--purple-deep); }
 """
 
-MANUAL_HTML = """
+SECAO_O_QUE_E = """
 <div class="sx-man">
+<h3>Sentinela PLD: o que é?</h3>
+<p>O Sentinela pega o questionário de um caso de PLD (alerta, KYC, movimentações e comportamentos) e transforma num
+<b>dossiê individual e padronizado</b>, pronto para análise, arquivo e calibração do time. Ele serve pra montar casos
+de calibração com agilidade, sem perder o padrão.</p>
+<p>Você pode criar o caso de <b>dois jeitos</b>:</p>
+<ul>
+<li><b>Do zero (manual):</b> você preenche o formulário campo a campo.</li>
+<li><b>Por instruções (automático):</b> você <b>conta o caso em texto</b>, em três caixas (KYC, Movimentações e
+Comportamentos), e o Sentinela preenche o formulário por você. Depois é só conferir.</li>
+</ul>
+<p>Os tipos de caso são <b>PF, PJ, Cripto, NuInvest e Under 18</b>. O tipo muda alguns campos: a PJ pede dados da
+empresa e dos sócios, e o Under 18 pede os dados do responsável legal.</p>
+<p>No fim, o Sentinela gera o <b>dossiê</b> com três abas (Informações do Caso, Resolução do Caso e Avaliação de
+Qualidade), salva no <b>Banco de Dossiês</b> e deixa você baixar tudo em PDF.</p>
+<div class="sx-man-aviso"><b class="t">Importante</b>
+Campo sem informação fica <b>em branco</b> e <b>não aparece no dossiê</b>. O Sentinela nunca inventa registro
+profissional, registro societário nem sinais de KYC (PEP, mídia negativa, histórico de PLD e de fraude, região de
+risco): se você não falar, fica "Não". <b>Sempre confira antes de gerar o dossiê.</b></div>
+</div>
+"""
 
-<p>O Sentinela pega o questionário de um caso de PLD (alerta, KYC, movimentações e comportamentos) e transforma
-num <b>dossiê individual em PDF</b>. Dá pra preencher o formulário na mão ou só <b>contar o caso em texto</b> e
-deixar o Sentinela preencher por você. Em qualquer um dos dois jeitos, <b>dê uma conferida</b> no formulário
-antes de gerar o dossiê, combinado?</p>
-
-<h3>1. Como o Sentinela funciona: as telas</h3>
-<p>Tudo começa na <b>Home</b>. Dela você inicia um <b>novo caso</b>, abre o <b>Banco de dossiês</b>, chega neste
+SECAO_FLUXO = """
+<div class="sx-man">
+<h3>Fluxo de Telas do Sentinela</h3>
+<div class="sx-man-fluxo">Home → Etapa 1 (tipo de caso) → Etapa 2 (modo de preenchimento) → Descrever o caso ou Formulário
+→ Gerar dossiê → Dossiê (3 abas) → Banco de Dossiês</div>
+<p><b>Home.</b> É a porta de entrada. Dela você inicia um <b>novo caso</b>, abre o <b>Banco de dossiês</b>, chega neste
 manual ou manda um feedback.</p>
+<p><b>Etapa 1: tipo de caso.</b> Escolha PF, PJ, Cripto, NuInvest ou Under 18.</p>
+<p><b>Etapa 2: modo de preenchimento.</b> Escolha <b>Preencher com instruções (automático)</b> ou
+<b>Preencher manualmente</b>.</p>
+<p><b>Descrever o caso (só no automático).</b> Você informa o Nome do alerta, a Data do alerta e a Sentença, e conta o
+caso nas três caixas. Se faltar algum detalhe, o Sentinela pergunta. Antes de abrir o formulário, aparece a tela
+<b>"O que o Sentinela entendeu"</b>, com o resumo do que vai ser preenchido: você confere e segue em
+<b>Abrir formulário preenchido</b> ou volta em <b>Voltar e editar</b>.</p>
+<p><b>Formulário.</b> É dividido em blocos: <b>Bloco 1</b> Alerta/Sentença, <b>Bloco 2</b> KYC (o <b>2.1</b> traz os
+sócios, só na PJ), <b>Bloco 3</b> Resumo de movimentações e <b>Bloco 4</b> Thundera AML 360 (arredondamento, Pix,
+timeline e mudança de comportamento). Os campos com ★ são obrigatórios. No fim fica o botão
+<b>Gerar dossiê do caso</b>.</p>
+<p><b>Dossiê.</b> Abre em três abas:</p>
+<ul>
+<li><b>Informações do Caso:</b> mostra só o que foi preenchido, sem classificar risco.</li>
+<li><b>Resolução do Caso:</b> parecer, alíneas, jurisprudências, razões de Clear e de Cancelamento, Anexos (só no
+Cripto) e diligência. Tem <b>um único botão de salvar</b>, no fim da aba, e o PDF da Resolução logo abaixo.</li>
+<li><b>Avaliação de Qualidade:</b> critérios, nota e feedback. Também tem um único botão, <b>Salvar Avaliação</b>, e
+é aqui que fica o <b>Baixar PDF Completo (3 Abas)</b>.</li>
+</ul>
+<p>Depois de salvar, a aba fica bloqueada. Se precisar mexer, use <b>Reabrir para edição</b>.</p>
+<p><b>Banco de Dossiês.</b> Você digita o <b>número do caso</b> e clica em <b>Buscar</b>, ou abre o <b>Banco de
+Dossiês - Completo</b>, que lista todos os casos salvos, <b>10 por página</b>, com os botões de página anterior,
+próxima página e voltar ao início. A lista mostra só o <b>número e o nome do cliente</b>.</p>
+<p><b>Número do caso.</b> Os casos são numerados em sequência: <code>2026-1</code>, <code>2026-2</code>,
+<code>2026-3</code>… A contagem não recomeça na virada do ano: o primeiro caso de 2027 continua de onde o de 2026
+parou (por exemplo, <code>2027-51</code>).</p>
+</div>
+"""
 
-<p>Ao iniciar um caso, são duas escolhas rápidas. Na <b>etapa 1</b> você diz o <b>tipo de caso</b>: PF, PJ, Cripto,
-NuInvest ou Under 18. O tipo muda alguns campos do formulário: a PJ pede empresa e sócios, e o Under 18 pede o
-responsável legal. Na <b>etapa 2</b> você escolhe como preencher: <b>com instruções</b> (automático) ou
-<b>manualmente</b>.</p>
+SECAO_ZERO = """
+<div class="sx-man">
+<h3>Como criar um caso do zero</h3>
+<p>Aqui você preenche o formulário campo a campo. Siga o passo a passo abaixo, na ordem: cada passo traz um print da tela.
+No fim, a Resolução do Caso e a Avaliação de Qualidade são salvas na própria tela do dossiê.</p>
+<div class="sx-man-aviso"><b class="t">Antes de salvar</b>
+Clique em salvar só depois de conferir as informações e de preencher todos os campos. Depois de salvo, o caso fica
+bloqueado.</div>
+</div>
+"""
 
-<p>No <b>preenchimento por instruções</b>, você digita o <b>Nome do alerta</b>, a <b>Data</b> e a <b>Sentença</b>
-(esses o automático nunca mexe) e conta o caso em <b>três caixas</b>: KYC, Movimentações e Comportamentos. Se faltar
-algum detalhe de KYC ou da mudança de comportamento, o Sentinela te pergunta. Antes de abrir o formulário, ele mostra
-uma tela <b>"O que o Sentinela entendeu"</b>, com um resumo do que vai ser preenchido: você confere e clica em
-<b>Abrir formulário preenchido</b> (ou em <b>Voltar e editar</b>, se algo estiver errado).</p>
+SECAO_AUTO = """
+<div class="sx-man">
+<h3>Como criar um caso via instruções automáticas</h3>
+<p>Aqui você <b>conta o caso em texto</b> e o Sentinela preenche o formulário. Siga o passo a passo abaixo, na ordem:
+cada passo traz um print da tela. Como escrever em cada caixa está na seção 5 do menu.</p>
+<p><b>PJ:</b> no KYC, informe Nome da Empresa, Data de Abertura, Ramo de Atividade, Porte, Faturamento Presumido,
+Endereço, Fachada e Presença Online (Sim ou Não) e, para cada sócio, Nome, Idade, Endereço, Renda Presumida,
+Patrimônio e os sinais de risco. <b>Under 18:</b> informe os dados do responsável legal.</p>
+</div>
+"""
 
-<p>O <b>formulário</b> é dividido em blocos. O <b>Bloco 1</b> é o Alerta/Sentença. O <b>Bloco 2</b> é o KYC
-(e o <b>2.1</b> traz os sócios, só na PJ). O <b>Bloco 3</b> é o Resumo de movimentações, com totais, contrapartes e
-outras movimentações. O <b>Bloco 4</b> é o Thundera AML 360, com arredondamento, Pix, timeline e mudança de
-comportamento. Os campos com ★ são obrigatórios, e no fim tem o botão <b>Gerar dossiê do caso</b>.</p>
+SECAO_COMANDOS = """
+<div class="sx-man">
+<h3>Como descrever via comandos automáticos</h3>
+<p>Cada uma das três caixas tem o seu jeito de escrever. Role a página para ver os comandos de <b>KYC</b>, de <b>Resumo das Movimentações</b> e de <b>Comportamentos</b>, nessa ordem.</p>
+</div>
+"""
 
-<p>Com o dossiê pronto, ele abre em <b>três abas</b>. <b>Informações do Caso</b> mostra só o que foi preenchido, sem
-classificar risco. <b>Resolução do Caso</b> é onde ficam o parecer, a diligência e, no Cripto, os Anexos.
-<b>Avaliação de Qualidade</b> fecha o trio. Dá pra baixar o PDF de cada aba ou o <b>PDF completo</b>.</p>
-
-<p>Precisou rever um caso antigo? No <b>Banco de dossiês</b> você procura pelo número do caso ou clica em
-<b>Consultar banco de dados completo</b> pra ver todos os dossiês salvos e abrir o que quiser.</p>
-<p>Campo sem informação fica <b>em branco</b> e <b>não aparece no dossiê</b>. Nos casos NuInvest, Crypto e outras
-análises, o que não tem campo no KYC padrão vai em <b>Outras informações relevantes</b> (uma informação por linha, no
-formato <code>Rótulo: valor</code>).</p>
-
-<h3>2. Comportamentos que o Sentinela entende, com comandos rápidos</h3>
-<p>Os comportamentos mais comuns têm <b>atalhos</b>: em cima da caixa de Comportamentos, é só <b>marcar</b>
-Fragmentação, Fracionamento, Arredondamento diverso ou Mudança de comportamento, e escolher a
-<b>Timeline de transferências</b> (Rápida Evasão, Só Créditos etc.). Sem digitar nada. Se preferir escrever, a caixa
-<b>Informações dos Comportamentos</b> entende estas frases, e o efeito é o mesmo:</p>
-<table>
-<tr><th>Comando rápido (exemplo)</th><th>O que o Sentinela preenche pra você</th></tr>
-<tr><td><code>Houve fragmentação nos créditos.</code></td><td>Total alto de contrapartes (60 a 200 ou o número informado), sem concentração: percentuais baixos e diferentes.</td></tr>
-<tr><td><code>Alto fracionamento entre as contrapartes.</code></td><td>Cada contraparte descrita com muitas transações (cerca de 30 a 150).</td></tr>
-<tr><td><code>Fragmentação e fracionamento.</code></td><td>Os dois efeitos juntos.</td></tr>
-<tr><td><code>Diversas transações arredondadas em R$ 1.000,00 e R$ 2.000,00.</code></td><td>Várias linhas de Arredondamento, por valor e por lado (créditos e débitos). Com números seus, usa os seus.</td></tr>
-<tr><td><code>Pix com mensagens "pagamento mercadoria" e "ajuda".</code></td><td>Uma linha de Pix por grupo de mensagens, com quantidade e exemplo.</td></tr>
-<tr><td><code>Rápida evasão dos valores recebidos.</code> / <code>Sem rápida evasão.</code></td><td>Timeline de transferências em Rápida Evasão ou Sem Rápida Evasão.</td></tr>
-<tr><td><code>Só créditos, sem débitos.</code> / <code>Só débitos, sem recebimentos.</code></td><td>Timeline de um lado só (o gráfico mostra só o lado que existe).</td></tr>
-<tr><td><code>Recebeu e evadiu só uma pequena parcela nos débitos.</code></td><td>Evasão Parcial (Pequena Parcela nos Débitos).</td></tr>
-<tr><td><code>Houve mudança de comportamento.</code></td><td>O Sentinela te pergunta a <b>data de abertura da conta/último reporte</b> (tem que ser antes do alerta) e, se quiser, o valor do mês da mudança. Aí ele monta a narrativa dos 6 meses.</td></tr>
-<tr><td><code>Alta concentração em Carlos Lima.</code></td><td>A contraparte principal passa de 50%. Sem essa palavra, ninguém passa de 50%.</td></tr>
-<tr><td><code>Recebeu R$ 200.000,00 em bitcoin, enviado em seguida a uma exchange.</code> (Cripto)</td><td>Timeline de criptomoedas com o montante e o modo de evasão (a linha de Criptomoedas vem da caixa de Movimentações).</td></tr>
-</table>
-
-<h3>3. Informações de KYC: comandos rápidos</h3>
-<p>Escreva na caixa <b>Informações do KYC</b>, <b>uma informação por linha</b>, no formato <code>Campo: valor</code>.
-O Sentinela lê essas linhas direto e coloca cada dado no seu campo, sem depender da IA. Linhas em texto livre
-também funcionam, mas o formato <code>Campo: valor</code> é o mais certeiro:</p>
+SECAO_KYC = """
+<div class="sx-man">
+<h3>KYC: informações do cliente</h3>
+<p>Escreva na caixa <b>Informações do KYC do cliente</b>, <b>uma informação por linha</b>, no formato
+<code>Campo: valor</code>. O Sentinela lê essas linhas direto e coloca cada dado no campo certo. Texto livre também
+funciona, mas o formato <code>Campo: valor</code> é o mais certeiro:</p>
 <pre>Nome: Carlos Eduardo Mendes
 Idade: 42 anos
 Cidade/Estado: Foz do Iguaçu/PR
@@ -96,26 +137,34 @@ Renda presumida: R$ 3.500,00</pre>
 <tr><th>Se você escrever</th><th>O Sentinela faz isto</th></tr>
 <tr><td><code>Registro societário: sócio de empresa do ramo de Serviços Combinados de Escritório</code></td><td>Marca Registro societário = Sim, com o ramo. Se faltar razão social, data de abertura ou situação, ele pergunta (ou preenche de forma aleatória, se você topar).</td></tr>
 <tr><td><code>Mora em região de fronteira</code> (ou garimpo, extração mineral ou de madeira, Quadrilátero Ferrífero)</td><td>Região de risco = Sim e o tipo da região.</td></tr>
-<tr><td><code>PEP relacionado: irmão de vereador, carência até 2027</code></td><td>PEP = Sim, tipo e descrição (carência).</td></tr>
+<tr><td><code>PEP relacionado: irmão de vereador, carência até 2027</code></td><td>PEP = Sim, com tipo e descrição.</td></tr>
 <tr><td><code>Mídia negativa: contrabando, G1, 10/03/2025</code></td><td>Mídia negativa = Sim, com o texto.</td></tr>
 <tr><td><code>Reporte ao COAF em 2024 por movimentação atípica</code></td><td>Histórico de PLD = Sim, com o texto.</td></tr>
 <tr><td><code>Conta cancelada por fraude em 2023</code></td><td>Histórico de fraude = Sim, com o texto.</td></tr>
-<tr><td><code>Compartilha dispositivo com outra conta</code></td><td>Qualquer outra informação vai para <b>Outras informações relevantes</b>.</td></tr>
+<tr><td><code>Compartilha dispositivo com outra conta</code></td><td>Qualquer outra informação vai para <b>Outras informações relevantes</b>, uma por linha.</td></tr>
 </table>
 <ul>
 <li><b>Campos que ele reconhece:</b> Nome, Idade, Cidade/Estado, Profissão informada, Registro profissional, Renda presumida, Registro societário, Região de risco, PEP, Mídia negativa, Histórico de PLD (ou COAF), Histórico de fraude e Outras informações. Para dizer que não tem, escreva <code>PEP: não</code>.</li>
-<li><b>Não falou, fica "Não".</b> Região de risco, PEP, mídia negativa, histórico de PLD e de fraude só viram "Sim" se você mencionar (e "não é PEP", por exemplo, não conta como menção).</li>
+<li><b>Não falou, fica "Não".</b> Região de risco, PEP, mídia negativa, histórico de PLD e de fraude só viram "Sim" se você mencionar. "Não é PEP", por exemplo, não conta como menção.</li>
 <li><b>Citou mas esqueceu o detalhe?</b> Escreva a informação na mesma linha. Se não escrever, o Sentinela abre um campinho pra você completar.</li>
 <li><b>Sem dados?</b> Escreva "preencha com dados aleatórios" e ele cria cada informação no campo certo.</li>
-<li><b>PJ:</b> coloque Nome da Empresa, Data de Abertura, Ramo, Porte, Faturamento Presumido, Endereço e, de cada sócio, Nome, Idade, Endereço, Renda e sinais de risco. <b>Under 18:</b> dados do responsável legal.</li>
 </ul>
+</div>
+"""
 
-<h3>4. Movimentações: comandos rápidos</h3>
-<p>Escreva na caixa <b>Informações das Movimentações</b>:</p>
+SECAO_MOV = """
+<div class="sx-man">
+<h3>Resumo das Movimentações</h3>
+<p>Escreva na caixa <b>Informações das Movimentações do cliente</b>. Informe sempre o <b>período</b> e o <b>total
+movimentado via crédito</b> e <b>via débito</b>. Depois descreva <b>uma contraparte por linha (ou parágrafo)</b>,
+dizendo se é de crédito ou de débito, e as outras movimentações, <b>uma por linha</b>:</p>
 <pre>Período de 01/01/2026 até 30/06/2026. Total de créditos R$ 450.000,00 e total de débitos R$ 430.000,00.
-Diversas contrapartes de crédito, pessoas físicas de renda baixa, em cidades diferentes, nomes aleatórios. Uma delas é PEP.
-2 contrapartes de débito, empresas de ramos diferentes, nomes aleatórios.
-Saques de R$ 15.000,00, boletos de R$ 8.500,00, gastos no cartão de crédito de R$ 12.000,00 e empréstimo de R$ 20.000,00.</pre>
+Contraparte de crédito: João da Silva, 29 anos, Guarulhos/SP, registro profissional como Administrador, sócio de empresa do ramo de Promoção de Vendas.
+Contraparte de crédito: Maria Souza, 41 anos, Curitiba/PR, PEP.
+Contraparte de débito: Empresa Alfa Ltda, ramo de Transportes, Médio Porte.
+Saques de R$ 15.000,00.
+Boletos de R$ 8.500,00.
+Empréstimo de R$ 20.000,00.</pre>
 <table>
 <tr><th>Comando rápido</th><th>O que acontece</th></tr>
 <tr><td><code>Período de 01/06/2026 até 01/08/2026</code>, <code>créditos de R$ ...</code>, <code>débitos de R$ ...</code></td><td>Período e totais.</td></tr>
@@ -130,7 +179,8 @@ Saques de R$ 15.000,00, boletos de R$ 8.500,00, gastos no cartão de crédito de
 <tr><td><code>uma delas é PEP / sócia de empresa / tem mídia negativa</code></td><td>Marca Sim na contraparte e pergunta o detalhe. <b>Quem você não citar fica "Não"</b>, e registro profissional e societário nunca são inventados.</td></tr>
 <tr><td><code>3 contrapartes são PEP</code></td><td>Uma contraparte para cada, com PEP marcado.</td></tr>
 </table>
-<p><b>Outras movimentações</b> (tudo que não for transferência bancária comum): cite o tipo e o valor e o Sentinela cria a linha certa pra você:</p>
+<p><b>Outras movimentações</b> (tudo que não for transferência bancária comum): cite o tipo e o valor, uma por
+linha, e o Sentinela cria a linha certa. No dossiê, cada linha sai separada das outras, com espaço entre elas.</p>
 <table>
 <tr><th>Termos</th><th>Tipo no formulário</th></tr>
 <tr><td>saque, sacou, caixa eletrônico</td><td>Saques</td></tr>
@@ -141,37 +191,170 @@ Saques de R$ 15.000,00, boletos de R$ 8.500,00, gastos no cartão de crédito de
 <tr><td>cripto, bitcoin, BTC, USDT</td><td>Criptomoedas</td></tr>
 <tr><td>investimento, CDB, Tesouro, renda fixa, ações</td><td>Investimentos</td></tr>
 </table>
-
-<h3>5. Gerar e consultar o dossiê</h3>
-<ol>
-<li>No fim do formulário, clique em <b>Gerar dossiê do caso</b>. Se faltar algum campo obrigatório, o Sentinela avisa quais são.</li>
-<li>O dossiê é salvo no <b>Banco de dossiês</b> e, quando a base está ativada, também na base de casos. Aí é só baixar o PDF ou abrir o dossiê.</li>
-<li>Preencha a <b>Resolução do Caso</b> e a <b>Avaliação de Qualidade</b> na própria tela do dossiê e clique em <b>Salvar</b>.</li>
-<li>Quer voltar a um caso depois? É só passar pelo <b>Banco de dossiês</b>.</li>
-</ol>
-
 </div>
 """
 
-# Tutoriais animados (GIF) passo a passo: (título, arquivo dentro de VIDEOS_DIR). Só aparecem os arquivos que existirem.
-VIDEOS_DIR = Path(__file__).parent / "videos"
-VIDEOS = (
-    ("1. Iniciar um caso e escolher o modo", "01_iniciar_caso.gif"),
-    ("2. Preencher o KYC", "02_kyc.gif"),
-    ("3. Preencher as Movimentações", "03_movimentacoes.gif"),
-    ("4. Preencher os Comportamentos", "04_comportamentos.gif"),
-    ("5. Revisar, gerar e consultar o dossiê", "05_gerar_dossie.gif"),
-)
+SECAO_COMP = """
+<div class="sx-man">
+<h3>Comportamentos</h3>
+<p>Aqui você tem <b>três jeitos</b>, e eles <b>funcionam juntos</b>: marcar os atalhos, escolher a timeline e/ou
+escrever na caixa <b>Informações dos Comportamentos do cliente</b>.</p>
+
+<p><b>1. Marque os atalhos.</b> Logo acima da caixa de Comportamentos tem quatro marcadores. É só clicar no que vale
+para o caso, sem digitar nada:</p>
+<ul>
+<li><b>Fragmentação:</b> total alto de contrapartes, sem concentração em nenhuma.</li>
+<li><b>Fracionamento:</b> cada contraparte com muitas transações.</li>
+<li><b>Arredondamento diverso:</b> várias transações arredondadas.</li>
+<li><b>Mudança de comportamento:</b> o Sentinela monta a narrativa dos 6 meses.</li>
+</ul>
+
+<p><b>2. Escolha a Timeline de transações.</b> No campo <b>Timeline de transferências (opcional)</b>, escolha como o
+dinheiro se comportou. O Sentinela monta o gráfico a partir do período e dos totais de crédito e débito:</p>
+<ul>
+<li><b>Rápida Evasão:</b> o que entra sai logo em seguida.</li>
+<li><b>Sem Rápida Evasão:</b> o dinheiro fica na conta.</li>
+<li><b>Só Créditos (Sem Débitos):</b> o gráfico mostra só os créditos.</li>
+<li><b>Só Débitos (Sem Créditos):</b> o gráfico mostra só os débitos.</li>
+<li><b>Evasão Parcial (Pequena Parcela nos Débitos):</b> os débitos são uma parcela pequena dos créditos (até cerca
+de 30%).</li>
+</ul>
+<p>No caso <b>Cripto</b>, a timeline de criptomoedas usa o montante das Criptomoedas que você colocou nas Outras
+movimentações.</p>
+
+<p><b>3. Ou escreva na caixa.</b> Dá o mesmo efeito dos atalhos, e também serve pra tudo que não tem marcador:</p>
+<table>
+<tr><th>Comando rápido (exemplo)</th><th>O que o Sentinela preenche pra você</th></tr>
+<tr><td><code>Houve fragmentação nos créditos.</code></td><td>Total alto de contrapartes (60 a 200 ou o número informado), sem concentração: percentuais baixos e diferentes.</td></tr>
+<tr><td><code>Alto fracionamento entre as contrapartes.</code></td><td>Cada contraparte descrita com muitas transações (cerca de 30 a 150).</td></tr>
+<tr><td><code>Fragmentação e fracionamento.</code></td><td>Os dois efeitos juntos.</td></tr>
+<tr><td><code>Diversas transações arredondadas em R$ 1.000,00 e R$ 2.000,00.</code></td><td>Várias linhas de Arredondamento, por valor e por lado (créditos e débitos). Com números seus, usa os seus.</td></tr>
+<tr><td><code>Pix com mensagens "pagamento mercadoria" e "ajuda".</code></td><td>Uma linha de Pix por grupo de mensagens, com quantidade e exemplo.</td></tr>
+<tr><td><code>Rápida evasão dos valores recebidos.</code> / <code>Sem rápida evasão.</code></td><td>Timeline em Rápida Evasão ou Sem Rápida Evasão.</td></tr>
+<tr><td><code>Só créditos, sem débitos.</code> / <code>Só débitos, sem recebimentos.</code></td><td>Timeline de um lado só.</td></tr>
+<tr><td><code>Recebeu e evadiu só uma pequena parcela nos débitos.</code></td><td>Evasão Parcial (Pequena Parcela nos Débitos).</td></tr>
+<tr><td><code>Houve mudança de comportamento.</code></td><td>Aparecem dois campos: o <b>valor do mês da mudança</b> (opcional) e a <b>abertura da conta e/ou último reporte</b> (obrigatório, DD/MM/AAAA, antes do alerta). O Sentinela monta a narrativa: o último dos 6 meses é o mês do alerta e os outros 5 são os anteriores. Sem valor, ele cria um valor elevado, sempre abaixo do total do período.</td></tr>
+<tr><td><code>Alta concentração em Carlos Lima.</code></td><td>A contraparte principal passa de 50%. Sem essa palavra, ninguém passa de 50%.</td></tr>
+<tr><td><code>Recebeu R$ 200.000,00 em bitcoin, enviado em seguida a uma exchange.</code> (Cripto)</td><td>Timeline de criptomoedas com o montante e o modo de evasão.</td></tr>
+</table>
+<p>Se você marcar um atalho <b>e</b> escrever o mesmo na caixa, não tem problema: o efeito não é dobrado. A timeline
+escolhida no campo tem prioridade sobre a que estiver escrita no texto.</p>
+</div>
+"""
+
+SECAO_FORMATO = """
+<div class="sx-man">
+<h3>Formato Sugerido de Calibração - Sentinela PLD</h3>
+<div class="sx-man-vazio">Em breve: aqui vai ficar a descrição do formato sugerido de calibração.</div>
+<!-- ESPAÇO RESERVADO: descreva aqui, no futuro, o Formato Sugerido de Calibração - Sentinela PLD. -->
+</div>
+"""
+
+# Prints dos tutoriais (pasta tutoriais/), tirados do app na ordem em que o processo acontece (veja tools/tutoriais).
+IMAGENS_DIR = Path(__file__).parent / "tutoriais"
+
+# Um passo é (título, texto em HTML, arquivo do print ou "").
+Passo = Tuple[str, str, str]
+
+PASSOS_FLUXO: List[Passo] = [
+    ("Home", "É a porta de entrada. O botão <b>Iniciar novo caso</b> começa um caso, e o <b>Banco de dossiês</b> abre os casos já salvos.", "a01_home.png"),
+    ("Dossiê em três abas", "Depois de gerar, o dossiê abre em <b>Informações do Caso</b>, <b>Resolução do Caso</b> e <b>Avaliação de Qualidade</b>.", "a10_dossie_abas.png"),
+    ("Banco de Dossiês", "Busque pelo <b>número do caso</b> ou abra o <b>Banco de Dossiês - Completo</b>.", "a13_banco.png"),
+    ("Banco de Dossiês - Completo", "Lista todos os casos salvos, <b>10 por página</b>, só com o número e o nome do cliente. Use <b>Página anterior</b>, <b>Próxima página</b> e <b>Voltar à página inicial do Banco de Dossiês</b>.", "a14_banco_completo.png"),
+]
+
+PASSOS_DEPOIS_DE_GERAR: List[Passo] = [
+    ("Gerar o dossiê", "Com tudo conferido e os campos com ★ preenchidos, clique em <b>Gerar dossiê do caso</b>. Se faltar algo obrigatório, o Sentinela avisa quais são.", "a08_gerar.png"),
+    ("Dossiê salvo", "O caso recebe o próximo número da sequência (por exemplo, <code>2026-3</code>) e é salvo no Banco de Dossiês. Clique para abrir o dossiê.", "a09_dossie_salvo.png"),
+    ("As três abas", "O dossiê abre em <b>Informações do Caso</b>, que mostra só o que foi preenchido.", "a10_dossie_abas.png"),
+    ("Resolução do Caso", "Preencha parecer, alíneas, jurisprudências, razões e diligência. No fim da aba tem <b>um único botão de salvar</b>, com o aviso para conferir tudo antes, e o <b>Baixar Resolução do Caso via PDF</b> logo abaixo (ele libera depois de salvar).", "a11_resolucao.png"),
+    ("Avaliação de Qualidade", "Marque os critérios, escreva o feedback e clique em <b>Salvar Avaliação</b>. Aqui ficam o PDF da avaliação e o <b>Baixar PDF Completo (3 Abas)</b>. Depois de salvar, use <b>Reabrir para edição</b> se precisar mexer.", "a12_avaliacao.png"),
+]
+
+PASSOS_ZERO: List[Passo] = [
+    ("Escolha o modo manual", "Depois de escolher o tipo de caso, na Etapa 2 clique em <b>Preencher manualmente</b>.", "z01_modo_manual.png"),
+    ("Bloco 1: Alerta / Sentença", "Preencha o fator gerador/alerta, a data do alerta e a descrição da sentença.", "z02_bloco1.png"),
+    ("Bloco 2: KYC", "Preencha os dados do cliente, o cadastro e os sinais (registro societário, região de risco, PEP, mídia negativa, histórico de PLD e de fraude). Ao marcar \"Sim\" num sinal, aparece o campo do detalhe. Em <b>Outras informações relevantes</b>, escreva uma informação por linha.", "z03_bloco2.png"),
+    ("Bloco 3: Resumo de movimentações", "Informe o período, os totais de crédito e de débito, as contrapartes e as <b>Outras movimentações</b>.", "z04_bloco3.png"),
+    ("Bloco 4: Thundera AML 360", "Preencha arredondamento, mensagens Pix, a <b>Timeline de transferências</b> e a mudança de comportamento.", "z05_bloco4.png"),
+    ("Timeline de transferências", "Escolha o tipo (por exemplo, Rápida Evasão) e clique em <b>Gerar/atualizar gráfico</b>. O gráfico usa o período e os totais do Bloco 3.", "z06_timeline.png"),
+    ("Gerar o dossiê", "Confira os campos com ★ e clique em <b>Gerar dossiê do caso</b>.", "z07_gerar_dossie.png"),
+]
+
+PASSOS_AUTO: List[Passo] = [
+    ("Home", "Clique em <b>Iniciar novo caso</b>.", "a01_home.png"),
+    ("Etapa 1: tipo de caso", "Escolha o tipo: PF, PJ, Cripto, NuInvest ou Under 18.", "a02_tipo.png"),
+    ("Etapa 2: modo de preenchimento", "Clique em <b>Preencher com instruções (automático)</b>.", "a03_modo.png"),
+    ("Alerta e sentença", "Preencha o <b>Nome do alerta</b>, a <b>Data do alerta</b> e a <b>Sentença</b>. O automático nunca altera esses três.", "a04_alerta.png"),
+    ("As três caixas", "Conte o caso em <b>Informações do KYC</b>, <b>Movimentações</b> e <b>Comportamentos</b>. Como escrever em cada uma está na seção 5 do menu.", "k01_caixa_kyc.png"),
+    ("Perguntas do Sentinela", "Clique em <b>Preencher automaticamente</b>. Se faltar algum detalhe, o Sentinela pergunta: o detalhe de um sinal que você citou, os dados da empresa de um registro societário (você pode marcar \"pode preencher aleatoriamente?\") ou a data de abertura da conta.", "a05_perguntas.png"),
+    ("O que o Sentinela entendeu", "Antes de abrir o formulário, o Sentinela mostra o resumo do que vai preencher. Se estiver certo, clique em <b>Abrir formulário preenchido</b>. Se algo estiver errado, clique em <b>Voltar e editar</b>.", "a06_o_que_entendeu.png"),
+    ("Formulário preenchido", "O formulário abre com os dados. <b>Revise os Blocos 1 a 4</b>: o que você não informou fica em branco, e você pode completar na mão.", "a07_formulario_preenchido.png"),
+] + PASSOS_DEPOIS_DE_GERAR + [
+    ("Banco de Dossiês", "Para reabrir um caso depois, use o <b>Banco de dossiês</b>: busca por número ou <b>Banco de Dossiês - Completo</b>.", "a13_banco.png"),
+]
+
+PASSOS_KYC: List[Passo] = [
+    ("Escreva uma informação por linha", "Na caixa <b>Informações do KYC do cliente</b>, use o formato <code>Campo: valor</code>, uma informação por linha.", "k01_caixa_kyc.png"),
+    ("Responda o que faltar", "Se você citou um registro societário sem os dados da empresa, ou um sinal sem detalhe, o Sentinela pergunta. Marque \"pode preencher aleatoriamente?\" ou digite a informação.", "a05_perguntas.png"),
+    ("Confira no formulário (Bloco 2)", "Cada dado vai para o seu campo: nome, idade, cidade, profissão, registro profissional e renda.", "k02_formulario_kyc.png"),
+    ("Sinais de risco e outras informações", "Região de risco, PEP, mídia negativa, histórico de PLD e de fraude viram \"Sim\" só se você mencionou, com o seu texto no detalhe. O que não tem campo vai para <b>Outras informações relevantes</b>.", "k03_formulario_sinais.png"),
+]
+
+PASSOS_MOV: List[Passo] = [
+    ("Escreva período, totais, contrapartes e outras movimentações", "Na caixa <b>Informações das Movimentações do cliente</b>, informe o período e os totais, uma contraparte por linha (dizendo se é de crédito ou de débito) e as outras movimentações, uma por linha.", "m01_caixa_movimentacoes.png"),
+    ("Leia as dicas da caixa", "Logo abaixo da caixa, o Sentinela lembra o que informar: período, totais de crédito e de débito, uma contraparte por linha e uma informação por linha nas outras movimentações.", "m02_periodo_totais_contrapartes.png"),
+    ("Confira o Bloco 3", "Período, totais e contrapartes aparecem preenchidos. Quem você não citou como PEP, por exemplo, fica com os sinais em \"Não\".", "m03_formulario_movimentacoes.png"),
+    ("Outras movimentações", "Cada tipo citado (saques, boletos, cartões, empréstimos, criptomoedas, investimentos) vira uma linha, com o valor que você escreveu.", "m04_formulario_outras_movimentacoes.png"),
+]
+
+PASSOS_COMP: List[Passo] = [
+    ("1. Atalhos de comportamento", "Acima da caixa de Comportamentos ficam os atalhos: Fragmentação, Fracionamento, Arredondamento diverso e Mudança de comportamento.", "c01_atalhos.png"),
+    ("2. Marque o que vale para o caso", "Clique nos que se aplicam. Não precisa digitar nada.", "c02_atalhos_marcados.png"),
+    ("3. Escolha a Timeline de transações", "No campo <b>Timeline de transferências (opcional)</b>, escolha: Rápida Evasão, Sem Rápida Evasão, Só Créditos, Só Débitos ou Evasão Parcial.", "c03_timeline_opcoes.png"),
+    ("4. Escreva o que não tem atalho", "Na caixa <b>Informações dos Comportamentos do cliente</b>, escreva o restante, como as mensagens de Pix.", "c04_caixa_comportamentos.png"),
+    ("5. Mudança de comportamento", "Ao marcar a mudança de comportamento, aparecem dois campos: o valor do mês da mudança (opcional) e a <b>abertura da conta e/ou último reporte</b> (obrigatório, antes da data do alerta).", "c05_mudanca_de_comportamento.png"),
+    ("6. Confira o Bloco 4", "Arredondamento, Pix, timeline e mudança de comportamento chegam preenchidos no formulário.", "c06_formulario_thundera.png"),
+    ("7. Gráfico da Timeline de Transações", "A timeline escolhida vira o gráfico de transferências, montado com o período e os totais do Bloco 3.", "c07_grafico_timeline.png"),
+]
+
+Parte = Tuple[str, List[Passo]]  # (texto em HTML, passos com prints que vêm depois dele)
+
+# Menu do manual: (título, partes). Cada parte mostra o texto e, depois, o passo a passo com prints.
+MENU: List[Tuple[str, List[Parte]]] = [
+    ("1. Sentinela PLD: o que é?", [(SECAO_O_QUE_E, [])]),
+    ("2. Fluxo de Telas do Sentinela", [(SECAO_FLUXO, PASSOS_FLUXO)]),
+    ("3. Como Criar um Caso do Zero", [(SECAO_ZERO, PASSOS_ZERO + PASSOS_DEPOIS_DE_GERAR[1:])]),
+    ("4. Como Criar um Caso via Instruções Automáticas", [(SECAO_AUTO, PASSOS_AUTO)]),
+    ("5. Como Descrever via Comandos Automáticos: KYC, Resumo das Movimentações e Comportamentos", [
+        (SECAO_COMANDOS, []),
+        (SECAO_KYC, PASSOS_KYC),
+        (SECAO_MOV, PASSOS_MOV),
+        (SECAO_COMP, PASSOS_COMP),
+    ]),
+    ("6. Formato Sugerido de Calibração - Sentinela PLD", [(SECAO_FORMATO, [])]),
+]
+
+
+def _mostrar_passos(passos: List[Passo]) -> None:
+    st.html("<style>" + CSS_MANUAL + "</style><div class='sx-man'><h3>Passo a passo com prints</h3></div>")
+    for n, (titulo, texto, imagem) in enumerate(passos, 1):
+        st.html("<div class='sx-man'><h4><span class='sx-man-passo-n'>%d</span>%s</h4><p>%s</p></div>"
+                % (n, titulo, texto))
+        caminho = IMAGENS_DIR / imagem
+        if imagem and caminho.is_file():
+            st.image(str(caminho), use_column_width=True)
 
 
 def tela_manual() -> None:
     from estilo import titulo_cartao
     titulo_cartao("Manual do usuário", "SENTINELA", pequeno=True,
                   descricao_normal="Como criar um dossiê, sem mistério.")
-    st.html("<style>" + CSS_MANUAL + "</style>" + MANUAL_HTML)
-    existentes = [(t, VIDEOS_DIR / a) for t, a in VIDEOS if (VIDEOS_DIR / a).is_file()]
-    if existentes:
-        st.html("<style>" + CSS_MANUAL + "</style><div class='sx-man'><h3>6. Tutoriais passo a passo (animados)</h3></div>")
-        for titulo, arq in existentes:
-            st.caption(titulo)
-            st.image(str(arq))
+    titulos = [t for t, _ in MENU]
+    # "1." no começo do rótulo viraria item de lista (e o número sumiria): a barra invertida mantém o texto
+    escolhida = st.radio("Menu do manual", titulos, key="manual_secao",
+                         format_func=lambda t: t.replace(". ", r"\. ", 1))
+    for html, passos in dict(MENU)[escolhida]:
+        st.html("<style>" + CSS_MANUAL + "</style>" + html)
+        if passos:
+            _mostrar_passos(passos)

@@ -322,7 +322,7 @@ h1,h2,h3,h4{ font-family:var(--serif) !important; color:var(--purple-deep) !impo
 }
 [data-testid="stVerticalBlock"]:has(> [data-testid="element-container"] > .stHtml > .sx-opcoes) [data-testid^="stBaseButton"] p{ font-weight:700 !important; font-size:14px !important; }
 
-/* botão largo de contorno (Banco: "Consultar banco de dados completo") */
+/* botão largo de contorno (Banco: "Banco de Dossiês - Completo") */
 [data-testid="stVerticalBlock"]:has(> [data-testid="element-container"] > .stHtml > .sx-larga) [data-testid^="stBaseButton"]{
   width:100%; border-radius:3px !important; padding:11px 16px !important; box-shadow:3px 3px 0 var(--purple-soft) !important;
 }

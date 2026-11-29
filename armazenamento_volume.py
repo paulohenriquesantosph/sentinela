@@ -32,7 +32,7 @@ import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from core import ArmazenamentoLocal, Caso, numero_caso_valido, sequencia_do_numero
+from core import ArmazenamentoLocal, Caso, numero_caso_valido, sequencia_do_numero, ano_do_caso
 
 ENV_VOLUME = "SENTINELA_VOLUME_DOSSIES"
 ENV_PERFIL = "SENTINELA_SQL_PERFIL"  # o mesmo perfil de CLI usado na gravação SQL (só fora do Databricks Apps)
@@ -109,9 +109,9 @@ class ArmazenamentoVolume:
             self._lista = None  # a próxima consulta lê de novo
 
     def reservar_numero_caso(self) -> str:
-        """Próximo número do caso no formato ANO-N (2026-1, 2026-2, ...). O número é reservado gravando
+        """Próximo número do caso no formato ANO-N (2026-1, 2026-2, ...), com a contagem contínua entre os anos. O número é reservado gravando
         `reservas/ANO-N.txt` sem sobrescrever: se outra geração pegou o mesmo número, tenta o seguinte."""
-        ano = datetime.now().year
+        ano = ano_do_caso()
         pasta = f"{self.base}/reservas"
         usados = [i.get("numero_caso", "") for i in self.listar_indice()]
         try:
@@ -119,7 +119,7 @@ class ArmazenamentoVolume:
         except Exception as e:  # noqa: BLE001
             if not _nao_encontrado(e):
                 raise
-        n = max([sequencia_do_numero(u, ano) for u in usados] + [0]) + 1
+        n = max([sequencia_do_numero(u) for u in usados] + [0]) + 1
         while True:
             try:
                 self._files.upload(f"{pasta}/{ano}-{n}.txt", io.BytesIO(b""), overwrite=False)
