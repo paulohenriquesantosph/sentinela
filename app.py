@@ -580,9 +580,12 @@ def tela_preenchimento_ia() -> None:
                 "menos uma.")
     campo("Informações do KYC do cliente", "ia_kyc", area=True, altura=130, desabilitado=bloq)
     campo("Informações das Movimentações do cliente", "ia_mov", area=True, altura=170, desabilitado=bloq)
+    estilo.dica("Nas Movimentações, <b>escreva uma contraparte por linha (ou parágrafo)</b>, dizendo se é de crédito "
+                "ou de débito. O Sentinela preenche cada contraparte separadamente a partir da sua linha.")
     estilo.dica("Nas Movimentações, descreva também as movimentações que <b>não</b> sejam transferências bancárias "
                 "comuns (ex: saques, boletos, gastos no cartão, empréstimos, criptomoedas, investimentos). Elas "
-                "alimentam o campo \"Outras Movimentações\" do Resumo de Movimentações.")
+                "alimentam o campo \"Outras Movimentações\" do Resumo de Movimentações. <b>Escreva uma informação por linha</b> "
+                "(uma linha para cada saque, boleto, etc.): no dossiê, cada linha sai separada das outras.")
     estilo.dica("<b>Atalhos de comportamento:</b> marque o que vale para o caso, sem precisar digitar. Se você "
                 "escrever o mesmo na caixa abaixo, também vale.")
     ca, cb = st.columns(2)

@@ -253,6 +253,15 @@ def _texto(ctx: _Ctx, texto: Any, vazio: str = "", estilo: str = "texto") -> Par
     return Paragraph(_t(texto, vazio), ctx.st[estilo])
 
 
+def _linhas(ctx: _Ctx, texto: Any) -> List[Any]:
+    """Uma informação por linha: cada linha vira um parágrafo, com espaço entre elas."""
+    out: List[Any] = []
+    for l in str(texto or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if l.strip():
+            out += [Paragraph(_t(l.strip()), ctx.st["texto"]), Spacer(1, 7)]
+    return out
+
+
 def _faixa_aba(ctx: _Ctx, titulo: str) -> Table:
     t = Table([[Paragraph(_t(titulo.upper()), ctx.st["aba"])]], colWidths=[ctx.largura])
     t.setStyle(TableStyle([
@@ -387,7 +396,7 @@ def _secao_kyc(ctx: _Ctx, caso) -> List[Any]:
             out += _pilulas(ctx, itens)
     if (caso.outras_info or "").strip():
         out += _subtitulo(ctx, "Outras Informações Relevantes")
-        out.append(_texto(ctx, caso.outras_info))
+        out += _linhas(ctx, caso.outras_info)
     return out
 
 
@@ -452,7 +461,8 @@ def _secao_movimentacoes(ctx: _Ctx, caso) -> List[Any]:
     if outras:
         out += _subtitulo(ctx, "Outras Movimentações")
     for i, m in enumerate(outras, 1):
-        out.append(Paragraph(f"<b>{i}. {_t(m.tipo)}:</b><br/>{_t(m.info)}", ctx.st["texto"]))
+        out.append(Paragraph(f"<b>{i}. {_t(m.tipo)}:</b>", ctx.st["texto"]))
+        out += _linhas(ctx, m.info)
         out.append(Spacer(1, 3))
     return out
 

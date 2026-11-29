@@ -186,6 +186,26 @@ class TestEscopos(unittest.TestCase):
         self.assertIn("Valores Movimentados por Mês", html)
         self.assertIn("Abril R$160.000,00", html)
 
+    def test_uma_informacao_por_linha_em_outras_movimentacoes_e_outras_informacoes(self):
+        import dossie_html
+        c = caso_joao()
+        c.outras_info = "Redes sociais: perfil público\n\nDispositivo: compartilhado com 2 contas"
+        c.outras_movimentacoes = [core.OutraMovimentacao(tipo="Saques", info="R$ 9.000,00 em 3 saques\nR$ 2.000,00 em caixa 24h")]
+        html = "".join(dossie_html.informacoes_html(c))
+        for linha in ("Redes sociais: perfil público", "Dispositivo: compartilhado com 2 contas",
+                      "R$ 9.000,00 em 3 saques", "R$ 2.000,00 em caixa 24h"):
+            self.assertIn(f'<div class="sx-texto sx-linha">{linha}</div>', html)
+        self.assertNotIn("<br/>R$", html)
+
+    @unittest.skipIf(PdfReader is None, "pypdf ausente")
+    def test_pdf_separa_as_linhas(self):
+        c = caso_joao()
+        c.outras_info = "Redes sociais: perfil público\nDispositivo: compartilhado"
+        c.outras_movimentacoes = [core.OutraMovimentacao(tipo="Saques", info="Saque A\nSaque B")]
+        t = texto_pdf(pdf_dossie.gerar_pdf(c))
+        for trecho in ("Redes sociais: perfil público", "Dispositivo: compartilhado", "Saque A", "Saque B"):
+            self.assertIn(trecho, t)
+
     @unittest.skipIf(PdfReader is None, "pypdf ausente")
     def test_anexos_so_aparecem_no_caso_cripto(self):
         c = caso_joao()

@@ -394,6 +394,7 @@ h1,h2,h3,h4{ font-family:var(--serif) !important; color:var(--purple-deep) !impo
 .sx-pill.verde .sx-pill-v{ color:var(--risk-baixo); } .sx-pill.vermelho .sx-pill-v{ color:var(--risk-alto); }
 .sx-pill.verde, .sx-pill.vermelho{ border-color:var(--line); }
 .sx-texto{ font-family:var(--sans); font-size:15px; line-height:1.55; color:var(--ink); margin:2px 0 8px; white-space:pre-wrap; }
+.sx-linha{ margin:2px 0 14px; }
 .sx-linha-sep{ border:none; border-top:1px dashed var(--purple-soft); margin:12px 0; opacity:.8; }
 .sx-resto{ font-family:var(--sans); font-size:14px; color:var(--ink); margin:2px 0 10px; }
 .sx-grafico img{ width:100%; height:auto; display:block; }

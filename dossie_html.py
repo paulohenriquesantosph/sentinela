@@ -47,6 +47,12 @@ def _texto(texto: str) -> str:
     return f'<div class="sx-texto">{escape(texto)}</div>'
 
 
+def _linhas(texto: str, prefixo: str = "") -> str:
+    """Cada linha do texto vira um bloco próprio, com espaço entre elas (uma informação por linha)."""
+    linhas = [l.strip() for l in (texto or "").replace("\r\n", "\n").replace("\r", "\n").split("\n") if l.strip()]
+    return prefixo + "".join(f'<div class="sx-texto sx-linha">{escape(l)}</div>' for l in linhas)
+
+
 def _cartao(titulo: str, corpo: str) -> str:
     return (f'<div class="sx-info-card"><div class="sx-sec-titulo">{escape(titulo)}</div>'
             f'{corpo}</div>')
@@ -169,7 +175,7 @@ def secao_kyc(caso: Caso) -> str:
                         ("Histórico de PLD", c.rep_hist_pld), ("Histórico de fraude", c.rep_hist_fraude))
     corpo += _flags_kyc(c)
     if (c.outras_info or "").strip():
-        corpo += _sub("Outras Informações Relevantes") + _texto(c.outras_info)
+        corpo += _sub("Outras Informações Relevantes") + _linhas(c.outras_info)
     return _cartao("2. KYC - KNOW YOUR CUSTOMER", corpo)
 
 
@@ -227,8 +233,7 @@ def secao_movimentacoes(caso: Caso) -> str:
     if outras:
         corpo += _sub("Outras Movimentações")
         for i, m in enumerate(outras, 1):
-            corpo += (f'<div class="sx-texto"><b>{i}. {escape(m.tipo)}:</b><br/>'
-                      f'{escape(m.info)}</div>')
+            corpo += _linhas(m.info, f'<div class="sx-texto"><b>{i}. {escape(m.tipo)}:</b></div>')
     return _cartao("3. Resumo de Movimentações", corpo)
 
 
