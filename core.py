@@ -26,7 +26,6 @@ import re
 import tempfile
 import time
 import unicodedata
-import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field, asdict, fields
 from datetime import date, datetime, timedelta
@@ -91,9 +90,10 @@ def agora_iso() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
-def gerar_numero_caso() -> str:
-    """Número do caso no formato da versão Databricks: ano + 6 caracteres (2026-8058FB)."""
-    return f"{datetime.now().year}-{uuid.uuid4().hex[:6].upper()}"
+def sequencia_do_numero(numero: str, ano: int) -> int:
+    """Sequência de um número no formato ANO-N (2026-7 -> 7); 0 se for de outro ano ou de outro formato."""
+    m = re.fullmatch(rf"{ano}-(\d+)", str(numero or "").strip())
+    return int(m.group(1)) if m else 0
 
 
 def numero_caso_valido(numero: str) -> bool:
@@ -970,6 +970,21 @@ class ArmazenamentoLocal:
             with self._trava():
                 self._escrever_indice(entradas)
         return entradas
+
+    def reservar_numero_caso(self) -> str:
+        """Próximo número do caso no formato ANO-N (2026-1, 2026-2, ...). O número é reservado criando um
+        arquivo com O_EXCL, então duas gerações simultâneas nunca recebem o mesmo."""
+        ano = datetime.now().year
+        pasta = os.path.join(self.base_dir, "reservas")
+        os.makedirs(pasta, exist_ok=True)
+        usados = [i.get("numero_caso", "") for i in self._ler_indice()] + os.listdir(pasta)
+        n = max([sequencia_do_numero(u.removesuffix(".txt"), ano) for u in usados] + [0]) + 1
+        while True:
+            try:
+                os.close(os.open(os.path.join(pasta, f"{ano}-{n}.txt"), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                return f"{ano}-{n}"
+            except FileExistsError:
+                n += 1
 
     # -- API pública -----------------------------------------------------
     def salvar_caso(self, caso: Caso, pdf_bytes: Optional[bytes] = None) -> None:

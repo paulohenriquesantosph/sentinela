@@ -13,7 +13,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from databricks.sdk.errors import NotFound
+from databricks.sdk.errors import AlreadyExists, NotFound
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -35,6 +35,8 @@ class ArquivosFalsos:
         if self.falhar:
             raise self.falhar
         with self._trava:
+            if overwrite is False and file_path in self.arquivos:
+                raise AlreadyExists("já existe")
             self.arquivos[file_path] = contents.read()
 
     def download(self, file_path):
@@ -60,6 +62,40 @@ def novo(falhar=None):
 
 def caso(numero="2026-AAA111", nome="Ana", criado="2026-10-05T10:00:00", tipo="Pessoa Física (PF)"):
     return core.Caso(numero_caso=numero, tipo_caso=tipo, nome_cliente=nome, criado_em=criado)
+
+
+class TestNumeroDoCaso(unittest.TestCase):
+    ANO = core.datetime.now().year
+
+    def test_volume_numera_em_sequencia(self):
+        s, arq = novo()
+        self.assertEqual([s.reservar_numero_caso() for _ in range(3)],
+                         [f"{self.ANO}-1", f"{self.ANO}-2", f"{self.ANO}-3"])
+        self.assertIn(f"{BASE}/reservas/{self.ANO}-3.txt", arq.arquivos)
+
+    def test_volume_continua_depois_do_maior_numero_existente(self):
+        s, _ = novo()
+        s.salvar_caso(caso(numero=f"{self.ANO}-7"))
+        s.salvar_caso(caso(numero="2026-8058FB"))  # formato antigo não conta
+        self.assertEqual(s.reservar_numero_caso(), f"{self.ANO}-8")
+
+    def test_volume_pula_numero_reservado_por_outra_geracao(self):
+        s, arq = novo()
+        arq.arquivos[f"{BASE}/reservas/{self.ANO}-1.txt"] = b""
+        self.assertEqual(s.reservar_numero_caso(), f"{self.ANO}-2")
+
+    def test_local_numera_em_sequencia_e_nao_repete(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = core.ArmazenamentoLocal(d)
+            n1, n2 = s.reservar_numero_caso(), s.reservar_numero_caso()
+            self.assertEqual((n1, n2), (f"{self.ANO}-1", f"{self.ANO}-2"))
+            s.salvar_caso(core.Caso(numero_caso=f"{self.ANO}-9", tipo_caso="Pessoa Física (PF)"))
+            self.assertEqual(s.reservar_numero_caso(), f"{self.ANO}-10")
+
+    def test_sequencia_do_numero(self):
+        self.assertEqual(core.sequencia_do_numero("2026-12", 2026), 12)
+        self.assertEqual(core.sequencia_do_numero("2025-12", 2026), 0)
+        self.assertEqual(core.sequencia_do_numero("2026-8058FB", 2026), 0)
 
 
 class TestArmazenamentoVolume(unittest.TestCase):

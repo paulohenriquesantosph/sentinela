@@ -32,7 +32,7 @@ import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from core import ArmazenamentoLocal, Caso, numero_caso_valido
+from core import ArmazenamentoLocal, Caso, numero_caso_valido, sequencia_do_numero
 
 ENV_VOLUME = "SENTINELA_VOLUME_DOSSIES"
 ENV_PERFIL = "SENTINELA_SQL_PERFIL"  # o mesmo perfil de CLI usado na gravação SQL (só fora do Databricks Apps)
@@ -43,6 +43,11 @@ log = logging.getLogger("sentinela.armazenamento")
 def _nao_encontrado(erro: Exception) -> bool:
     from databricks.sdk.errors import NotFound
     return isinstance(erro, (NotFound, FileNotFoundError))
+
+
+def _ja_existe(erro: Exception) -> bool:
+    from databricks.sdk.errors import AlreadyExists, ResourceConflict
+    return isinstance(erro, (AlreadyExists, ResourceConflict, FileExistsError)) or "already exists" in str(erro).lower()
 
 
 class ArmazenamentoVolume:
@@ -102,6 +107,27 @@ class ArmazenamentoVolume:
         self._escrever(self._indice_path(caso.numero_caso), json.dumps(entrada, ensure_ascii=False).encode("utf-8"))
         with self._lock:
             self._lista = None  # a próxima consulta lê de novo
+
+    def reservar_numero_caso(self) -> str:
+        """Próximo número do caso no formato ANO-N (2026-1, 2026-2, ...). O número é reservado gravando
+        `reservas/ANO-N.txt` sem sobrescrever: se outra geração pegou o mesmo número, tenta o seguinte."""
+        ano = datetime.now().year
+        pasta = f"{self.base}/reservas"
+        usados = [i.get("numero_caso", "") for i in self.listar_indice()]
+        try:
+            usados += [(e.name or "").removesuffix(".txt") for e in self._files.list_directory_contents(pasta)]
+        except Exception as e:  # noqa: BLE001
+            if not _nao_encontrado(e):
+                raise
+        n = max([sequencia_do_numero(u, ano) for u in usados] + [0]) + 1
+        while True:
+            try:
+                self._files.upload(f"{pasta}/{ano}-{n}.txt", io.BytesIO(b""), overwrite=False)
+                return f"{ano}-{n}"
+            except Exception as e:  # noqa: BLE001
+                if not _ja_existe(e):
+                    raise
+                n += 1
 
     def carregar_caso(self, numero_caso: str) -> Optional[Caso]:
         if not numero_caso_valido(numero_caso):

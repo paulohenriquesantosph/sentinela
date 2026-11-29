@@ -33,7 +33,7 @@ import manual
 import pdf_dossie
 from core import (
     Caso, Socio, ContraparteMovimentacao, OutraMovimentacao, ItemArredondamento, MensagemPix,
-    ArmazenamentoLocal, gerar_numero_caso, aplicar_timeline_ao_caso, gerar_series_timeline,
+    ArmazenamentoLocal, aplicar_timeline_ao_caso, gerar_series_timeline,
     aplicar_timeline_cripto_ao_caso, extrair_montante, montante_cripto, TITULO_TIMELINE_CRIPTO,
     renderizar_timeline_png, calcular_nota_scorecard, listar_drivers_scorecard, faixa_nota,
     formatar_nota, estilo_diligencia, inferir_genero, validar_caso, parse_valor_br,
@@ -580,6 +580,9 @@ def tela_preenchimento_ia() -> None:
                 "menos uma.")
     campo("Informações do KYC do cliente", "ia_kyc", area=True, altura=130, desabilitado=bloq)
     campo("Informações das Movimentações do cliente", "ia_mov", area=True, altura=170, desabilitado=bloq)
+    estilo.dica("Nas Movimentações, informe também o <b>período</b> das movimentações (ex: de janeiro a junho de 2026) "
+                "e o <b>total movimentado via crédito</b> e o <b>total via débito</b> (ex: crédito R$ 80.000,00 e "
+                "débito R$ 75.000,00).")
     estilo.dica("Nas Movimentações, <b>escreva uma contraparte por linha (ou parágrafo)</b>, dizendo se é de crédito "
                 "ou de débito. O Sentinela preenche cada contraparte separadamente a partir da sua linha.")
     estilo.dica("Nas Movimentações, descreva também as movimentações que <b>não</b> sejam transferências bancárias "
@@ -746,7 +749,7 @@ def _bloco_timeline_cripto() -> None:
 
 def _gerar_dossie(tipo_caso: str) -> None:
     caso = montar_caso_do_formulario(tipo_caso)
-    caso.numero_caso = gerar_numero_caso()
+    caso.numero_caso = "tmp"  # o número definitivo (ANO-N) só é reservado depois da validação
     # Caso vindo do preenchimento automático: o que não foi informado fica em branco e some do dossiê,
     # então a geração não é barrada por campos vazios (no preenchimento manual a validação continua).
     faltando = [] if ss.get("origem_ia") else validar_caso(caso)
@@ -755,6 +758,7 @@ def _gerar_dossie(tipo_caso: str) -> None:
         ss.gerado_numero = None
         return
     ss.erros_form = []
+    caso.numero_caso = store.reservar_numero_caso()
     sig = (caso.mov_periodo, parse_valor_br(caso.mov_total_credito), parse_valor_br(caso.mov_total_debito),
            caso.comp_evasao)
     tl = ss.timeline
