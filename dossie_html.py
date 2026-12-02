@@ -19,6 +19,7 @@ from typing import List, Optional, Tuple
 
 import estilo
 from core import (
+    separar_informacoes, ultimo_reporte_ou_sem_historico,
     Caso, ContraparteMovimentacao, grafico_do_caso, grafico_cripto_do_caso, montante_cripto, parse_valor_br,
     TIPO_CRIPTO, TITULO_TIMELINE_CRIPTO, pilula_cripto, lados_da_timeline,
     formatar_brl, percentual_restante, formatar_data_br, parse_data_br,
@@ -27,10 +28,10 @@ from core import (
 Par = Tuple[str, str]
 
 
-def _p(*itens: Par) -> str:
+def _p(*itens: Par, destaque: bool = False) -> str:
     """Pílulas dos pares (rótulo, valor); pares com valor vazio são omitidos."""
     ok = [(r, v) for r, v in itens if str(v or "").strip() and str(v).strip() != "—"]
-    return estilo.pilulas(ok) if ok else ""
+    return estilo.pilulas(ok, destaque) if ok else ""
 
 
 def _sub(texto: str) -> str:
@@ -49,7 +50,7 @@ def _texto(texto: str) -> str:
 
 def _linhas(texto: str, prefixo: str = "") -> str:
     """Cada linha do texto vira um bloco próprio, com espaço entre elas (uma informação por linha)."""
-    linhas = [l.strip() for l in (texto or "").replace("\r\n", "\n").replace("\r", "\n").split("\n") if l.strip()]
+    linhas = separar_informacoes(texto)
     return prefixo + "".join(f'<div class="sx-texto sx-linha">{escape(l)}</div>' for l in linhas)
 
 
@@ -224,10 +225,10 @@ def _lado(titulo: str, lista: List[ContraparteMovimentacao], rotulo_lado: str) -
 def secao_movimentacoes(caso: Caso) -> str:
     c = caso
     corpo = _p(("Período", c.mov_periodo), ("Total de créditos", c.mov_total_credito),
-               ("Total de contrapartes (crédito)", c.mov_total_contrapartes_credito))
+               ("Total de contrapartes (crédito)", c.mov_total_contrapartes_credito), destaque=True)
     corpo += _lado("Contrapartes Principais de Crédito", c.contrapartes_credito, "crédito")
     corpo += _p(("Total de débitos", c.mov_total_debito),
-                ("Total de contrapartes (débito)", c.mov_total_contrapartes_debito))
+                ("Total de contrapartes (débito)", c.mov_total_contrapartes_debito), destaque=True)
     corpo += _lado("Contrapartes Principais de Débito", c.contrapartes_debito, "débito")
     outras = [m for m in c.outras_movimentacoes if (m.info or "").strip()]
     if outras:
@@ -284,10 +285,11 @@ def secao_thundera(caso: Caso, grafico_png: Optional[bytes] = None) -> str:
                       f'src="data:image/png;base64,{b64}"/></div>')
     if c.comp_mudanca_comportamento.strip():
         # só os meses e valores movimentados: o dossiê não afirma se houve mudança de comportamento
-        corpo += _sub("Valores Movimentados por Mês")
+        corpo += _sub("Valores Movimentados por Mês (últimos seis meses)")
         corpo += '<div class="sx-mudanca">' + "<br/>".join(
             escape(l) for l in c.comp_mudanca_comportamento.splitlines() if l.strip()) + "</div>"
-    corpo += _p(("Data de abertura da conta/data do último reporte", c.comp_data_abertura_ultimo_reporte))
+    corpo += _p(("Data de abertura da conta", c.comp_data_abertura_ultimo_reporte),
+                ("Data do último reporte", ultimo_reporte_ou_sem_historico(c)))
     return _cartao("4. Thundera - AML 360", corpo)
 
 

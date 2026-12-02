@@ -40,6 +40,7 @@ def caso_joao(numero="2026-ABC123") -> Caso:
     c.outras_movimentacoes = [OutraMovimentacao(tipo="Saques", info="R$90.000,00 em 38 saques")]
     c.comp_evasao = "Rápida Evasão"
     c.comp_arredondamento = "Sim"
+    c.comp_data_abertura_ultimo_reporte = "10/01/2020"
     return c
 
 
@@ -389,6 +390,26 @@ class TestBancoDeDossies(unittest.TestCase):
         c = self.store.carregar_caso("2026-OLD001")
         self.assertEqual(c.nome_cliente, "João Paulo Carvalho Dias")
         self.assertEqual(c.data_alerta, "")
+
+
+class TestDatasDaConta(unittest.TestCase):
+    def test_abertura_da_conta_e_obrigatoria(self):
+        c = caso_joao()
+        c.comp_data_abertura_ultimo_reporte = ""
+        self.assertEqual(validar_caso(c), ["Data de Abertura da Conta"])
+
+    def test_sem_ultimo_reporte_diz_que_nao_ha_historico_de_aml(self):
+        import dossie_html
+        import pdf_dossie
+        c = caso_joao()
+        self.assertEqual(core.ultimo_reporte_ou_sem_historico(c), "Não há Histórico de AML")
+        self.assertIn("Não há Histórico de AML", dossie_html.secao_thundera(c))
+        c.comp_data_ultimo_reporte = "05/03/2026"
+        self.assertEqual(core.ultimo_reporte_ou_sem_historico(c), "05/03/2026")
+        html = dossie_html.secao_thundera(c)
+        self.assertIn("05/03/2026", html)
+        self.assertNotIn("Não há Histórico de AML", html)
+        self.assertTrue(pdf_dossie.gerar_pdf_dossie(c).startswith(b"%PDF"))
 
 
 if __name__ == "__main__":

@@ -41,7 +41,7 @@ from core import (
     renderizar_timeline_png, calcular_nota_scorecard, listar_drivers_scorecard, faixa_nota,
     formatar_nota, estilo_diligencia, inferir_genero, validar_caso, parse_valor_br,
     agora_iso, formatar_data_br, formatar_brl,
-    TIPOS_CASO, TIPO_PJ, TIPO_UNDER18, TIPO_CRIPTO, TIPOS_REGIAO_RISCO_1, TIPOS_PEP, TIPOS_CONTRAPARTE,
+    TIPOS_CASO, TIPO_PJ, TIPO_UNDER18, TIPO_CRIPTO, TIPO_NUINVEST, TIPOS_REGIAO_RISCO_1, TIPOS_PEP, TIPOS_CONTRAPARTE,
     TIPOS_OUTRAS_MOV, OPCOES_EVASAO, OPCOES_EVASAO_CRIPTO, gerar_series_timeline_cripto, pilula_cripto, lados_da_timeline,
     SO_CREDITOS, SO_DEBITOS,
 )
@@ -229,6 +229,7 @@ CAMPOS: List[tuple] = [
     ("f_arred", "comp_arredondamento"), ("f_pix", "comp_pix"), ("f_evasao", "comp_evasao"),
     ("f_evasao_cripto", "comp_evasao_cripto"),
     ("f_mudanca", "comp_mudanca_comportamento"), ("f_data_conta", "comp_data_abertura_ultimo_reporte"),
+    ("f_ultimo_reporte", "comp_data_ultimo_reporte"),
 ]
 
 CP_CAMPOS = [("tipo", "tipo"), ("pct", "porcentagem"), ("valor", "valor"), ("ntrans", "num_transacoes"),
@@ -493,6 +494,10 @@ def _preencher_com_ia() -> None:
         mudanca, erros_mc = ia.validar_mudanca(
             _txt("ia_mc_conta"), _txt("ia_data"), _txt("ia_mc_valor"))
         erros += erros_mc
+        erros += ia.validar_datas_conta(_txt("ia_mc_conta"), _txt("ia_ultimo_reporte"), _txt("ia_data"),
+                                        conta_ja_validada=True)
+    else:
+        erros += ia.validar_datas_conta(_txt("ia_mc_conta"), _txt("ia_ultimo_reporte"), _txt("ia_data"))
     if erros:
         ss.ia_erro = "Preencha: " + "; ".join(erros) + "."
         return
@@ -507,6 +512,10 @@ def _preencher_com_ia() -> None:
     except Exception as e:  # noqa: BLE001 - erro inesperado não pode derrubar a tela
         ss.ia_erro = f"Erro inesperado ao preencher com IA: {e}"
         return
+    # as duas datas informadas na tela valem mais que a leitura da IA; sem último reporte, o dossiê diz que não há
+    # Histórico de AML
+    caso.comp_data_abertura_ultimo_reporte = _txt("ia_mc_conta")
+    caso.comp_data_ultimo_reporte = _txt("ia_ultimo_reporte")
     ia.zerar_sinais_nao_mencionados(caso, _texto_ia())
     ia.zerar_sinais_contrapartes(caso, _texto_ia())
     ia.marcar_sinais_do_texto_kyc(caso, _txt("ia_kyc"))
@@ -580,6 +589,11 @@ def tela_preenchimento_ia() -> None:
         estilo.dica("<b>Caso Under 18 — dados do responsável legal.</b> Inclua em <b>Informações do KYC</b>: <b>Nome do responsável "
                     "legal, Renda Presumida, Registro Profissional, Registro Societário, Histórico de PLD e "
                     "Histórico de Fraude</b> do responsável legal pelo menor de idade.")
+    if ss.tipo_caso_novo == TIPO_NUINVEST:
+        estilo.dica("<b>Caso NuInvest — dados de KYC de NuInvest.</b> Inclua em <b>Informações do KYC</b>, além das "
+                    "informações cadastrais do cliente, os <b>dados de KYC de NuInvest</b> (perfil de investidor, "
+                    "patrimônio e produtos de investimento, origem dos recursos, tempo de relacionamento etc.). "
+                    "O que for detalhado de NuInvest vai para <b>Outras Informações Relevantes</b> do KYC, uma por linha.")
     estilo.dica("Cole ou digite as informações do caso em <b>três campos separados</b>: o Sentinela envia as três "
                 "partes juntas, identificadas, e cada uma preenche só a sua seção do formulário. Preencha pelo "
                 "menos uma.")
@@ -607,9 +621,13 @@ def tela_preenchimento_ia() -> None:
                     "último é o mês do alerta (mês da mudança) e os outros 5 são os meses anteriores. Se não "
                     "informar o valor, o Sentinela cria um valor elevado para o mês da mudança, sempre abaixo do "
                     "total movimentado no período do alerta.")
-        v1, v2 = st.columns(2)
-        campo("Valor do mês da mudança (opcional)", "ia_mc_valor", ph="Ex: R$160.000,00", container=v1, desabilitado=bloq)
-        campo("Abertura da conta e/ou último reporte", "ia_mc_conta", obrig=True, ph="DD/MM/AAAA", container=v2, desabilitado=bloq)
+        campo("Valor do mês da mudança (opcional)", "ia_mc_valor", ph="Ex: R$160.000,00",
+              container=st.columns(2)[0], desabilitado=bloq)
+    estilo.dica("<b>Datas da conta.</b> A <b>data de abertura da conta</b> é obrigatória. A <b>data do último "
+                "reporte</b> é opcional: sem ela, o dossiê informa que <b>não há Histórico de AML</b>.")
+    v1, v2 = st.columns(2)
+    campo("Data de abertura da conta", "ia_mc_conta", obrig=True, ph="DD/MM/AAAA", container=v1, desabilitado=bloq)
+    campo("Data do último reporte (opcional)", "ia_ultimo_reporte", ph="DD/MM/AAAA", container=v2, desabilitado=bloq)
     if pend:
         _painel_kyc_pendente(pend["caso"])
     if conf:
@@ -1016,7 +1034,10 @@ def tela_formulario() -> None:
         if tipo_caso == TIPO_CRIPTO:
             _bloco_timeline_cripto()
         campo("Mudança de comportamento", "f_mudanca", area=True, altura=130)
-        campo("Data de abertura da conta/data do último reporte", "f_data_conta", obrig=True)
+        d1, d2 = st.columns(2)
+        campo("Data de abertura da conta", "f_data_conta", obrig=True, ph="DD/MM/AAAA", container=d1)
+        campo("Data do último reporte (opcional)", "f_ultimo_reporte", ph="DD/MM/AAAA", container=d2)
+        estilo.nota("Sem data do último reporte, o dossiê informa que não há Histórico de AML.")
 
     estilo.nota("Parecer Final do Analista, Alíneas Específicas e Diligência ficam disponíveis para preenchimento "
                 "dentro do dossiê, após a geração — durante a calibração do time.")

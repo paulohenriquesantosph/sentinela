@@ -46,6 +46,10 @@ class BaseApp(unittest.TestCase):
         return at
 
     def clicar(self, at, key):
+        if key == "ia_preencher" and any(w.key == "ia_mc_conta" for w in at.text_input) \
+                and not at.text_input(key="ia_mc_conta").value:
+            at.text_input(key="ia_mc_conta").set_value("10/01/2020")  # a data de abertura da conta é obrigatória
+            at.run()
         at.button(key=key).click().run()
         self.assertFalse(at.exception, [e.value for e in at.exception])
 
@@ -69,7 +73,7 @@ class BaseApp(unittest.TestCase):
         at.run()
 
     def preencher_bloco3(self, at):
-        self.preencher(at, f_periodo="01/04/2026 até 30/09/2026", f_tot_cred="R$500.000,00", f_tot_deb="R$500.000,00",
+        self.preencher(at, f_data_conta="10/01/2020", f_periodo="01/04/2026 até 30/09/2026", f_tot_cred="R$500.000,00", f_tot_deb="R$500.000,00",
                        f_tot_cp_cred="63", f_tot_cp_deb="52")
 
 
@@ -756,7 +760,7 @@ class TestTimelineBancariaNoFormulario(BaseApp):
             self.preencher(at, f_empresa="Padaria Estrela Ltda", f_emp_fat="R$80.000,00")
         else:
             self.preencher(at, f_nome="Pedro Henrique Lima", f_idade="31", f_renda="R$3.000,00")
-        self.preencher(at, f_periodo="01/04/2026 até 30/06/2026", f_tot_cred="R$500.000,00", f_tot_deb="R$40.000,00",
+        self.preencher(at, f_data_conta="10/01/2020", f_periodo="01/04/2026 até 30/06/2026", f_tot_cred="R$500.000,00", f_tot_deb="R$40.000,00",
                        f_tot_cp_cred="63", f_tot_cp_deb="52")
         return at
 
@@ -796,7 +800,7 @@ class TestTimelineCriptoNoFormulario(BaseApp):
         at = self.app()
         self.ir_para_formulario(at, indice_tipo)
         self.preencher(at, f_nome="Pedro Henrique Lima", f_idade="31", f_renda="R$3.000,00")
-        self.preencher(at, f_periodo="01/04/2026 até 30/06/2026", f_tot_cred="R$500.000,00", f_tot_deb="R$500.000,00",
+        self.preencher(at, f_data_conta="10/01/2020", f_periodo="01/04/2026 até 30/06/2026", f_tot_cred="R$500.000,00", f_tot_deb="R$500.000,00",
                        f_tot_cp_cred="63", f_tot_cp_deb="52")
         return at
 

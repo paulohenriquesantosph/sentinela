@@ -39,8 +39,9 @@ from typing import Any, Dict, List, Optional, Tuple
 import requests
 
 from core import (
+    separar_informacoes,
     Caso, ContraparteMovimentacao, OutraMovimentacao, ItemArredondamento,
-    MensagemPix, Socio, TIPO_PJ, TIPO_UNDER18, TIPO_CRIPTO, TIPOS_REGIAO_RISCO_1,
+    MensagemPix, Socio, TIPO_PJ, TIPO_UNDER18, TIPO_CRIPTO, TIPO_NUINVEST, TIPOS_REGIAO_RISCO_1,
     TIPOS_PEP, TIPOS_OUTRAS_MOV, parse_valor_br, formatar_brl,
     normalizar_valor_texto, parse_periodo, periodo_padrao,
     gerar_narrativa_mudanca_comportamento, inferir_genero, montante_cripto,
@@ -84,7 +85,8 @@ _BLOCO_MOVIMENTACOES = (
     '    "pixItens": [{"credDeb": "Créditos ou Débitos", "quantidade": "12", "mensagem": "exemplo de mensagem Pix"}],\n'
     '    "evasao": "Rápida Evasão, Sem Rápida Evasão, Só Créditos (Sem Débitos), Só Débitos (Sem Créditos) ou vazio",\n'
     '    "mudancaComportamento": {"houve": "Sim ou Não", "valorAproximado": "R$X,00"},\n'
-    '    "dataAberturaContaUltimoReporte": "DD/MM/AAAA"\n'
+    '    "dataAberturaConta": "DD/MM/AAAA",\n'
+    '    "dataUltimoReporte": "DD/MM/AAAA ou vazio"\n'
     '  },\n'
     '  "outrasMovimentacoes": [{"tipo": "Saques ou Boletos ou Gastos Cartão de Crédito ou Gastos Cartão de Débito '
     'ou Empréstimos ou Criptomoedas ou Investimentos ou Outros", "info": ""}]\n'
@@ -164,7 +166,7 @@ REGRAS (siga todas):
     - "kyc" (dados do cliente, PEP, região de risco, históricos, sócios, responsável legal, outras informações) vem SÓ do bloco de KYC;
     - "movimentacoes" (período, totais e contrapartes de crédito e débito) e "outrasMovimentacoes" vêm SÓ do bloco de MOVIMENTAÇÕES; para "outrasMovimentacoes" vale a regra 10 com este bloco no lugar de "OUTRAS MOVIMENTAÇÕES (NÃO BANCÁRIAS)": só o que NÃO for transferência bancária comum (saques, boletos, cartões, empréstimos, criptomoedas, investimentos); sem isso, devolva [];
     - No bloco de MOVIMENTAÇÕES, cada linha ou parágrafo que descreve uma pessoa ou empresa é UMA contraparte distinta: crie uma entrada separada para cada uma, com os dados (nome, idade, cidade, registros, sinais de KYC, valor) só daquela linha; nunca misture dados de linhas diferentes numa mesma contraparte. O lado (crédito ou débito) vem da própria linha ou do contexto mais próximo;
-    - "thundera" (arredondamento, pix, evasao, mudancaComportamento, dataAberturaContaUltimoReporte) vem SÓ do bloco de COMPORTAMENTOS.
+    - "thundera" (arredondamento, pix, evasao, mudancaComportamento, dataAberturaConta, dataUltimoReporte) vem SÓ do bloco de COMPORTAMENTOS.
     Bloco vazio ("(vazio)") significa que a seção correspondente não tem informação: deixe "" (ou [] para listas). As linhas de apoio no topo da mensagem (INVENÇÃO AUTORIZADA, FRAGMENTAÇÃO etc.) valem para o caso todo.
 """
 
@@ -207,10 +209,20 @@ SYSTEM_PROMPT_PJ = (
 
 SYSTEM_PROMPT_CRIPTO = SYSTEM_PROMPT_PF + _REGRAS_CRIPTO
 
+_REGRAS_NUINVEST = """
+REGRAS ESPECÍFICAS DE NUINVEST:
+- O bloco de KYC traz, além das informações cadastrais do cliente, os dados de KYC de NuInvest (ex.: perfil de investidor/suitability, patrimônio e produtos de investimento, origem dos recursos, corretora/custódia, tempo de relacionamento e demais dados de investimento). Preencha os dados cadastrais nos campos próprios do KYC.
+- TODO dado de KYC de NuInvest que o texto detalhar vai em "outrasInformacoes", UMA INFORMAÇÃO POR LINHA, no formato "Rótulo: valor". Não invente dados de NuInvest que o texto não traz.
+"""
+
+SYSTEM_PROMPT_NUINVEST = SYSTEM_PROMPT_PF + _REGRAS_NUINVEST
+
 
 def prompt_para_tipo(tipo_caso: str) -> str:
     if tipo_caso == TIPO_PJ:
         return SYSTEM_PROMPT_PJ
+    if tipo_caso == TIPO_NUINVEST:
+        return SYSTEM_PROMPT_NUINVEST
     return SYSTEM_PROMPT_CRIPTO if tipo_caso == TIPO_CRIPTO else SYSTEM_PROMPT_PF
 
 
@@ -365,7 +377,7 @@ def validar_mudanca(data_conta: str, data_alerta: str, valor: str = "") -> Tuple
     """Valida as respostas sobre a mudança de comportamento. Devolve (dados, erros).
 
     A janela é sempre de 6 meses: o último é o mês do alerta (mês da mudança) e os 5
-    anteriores vêm antes dele. A abertura da conta/último reporte tem de ser anterior
+    anteriores vêm antes dele. A abertura da conta tem de ser anterior
     à data do alerta."""
     erros: List[str] = []
     alerta = parse_data_br(data_alerta)
@@ -373,12 +385,33 @@ def validar_mudanca(data_conta: str, data_alerta: str, valor: str = "") -> Tuple
     if not alerta:
         erros.append("Data do alerta válida (DD/MM/AAAA), usada para definir os 6 meses")
     if not conta:
-        erros.append("Data de abertura da conta e/ou último reporte (use DD/MM/AAAA)")
+        erros.append("Data de abertura da conta (use DD/MM/AAAA)")
     elif alerta and conta >= alerta:
-        erros.append("A data de abertura/último reporte deve ser anterior à data do alerta")
+        erros.append("A data de abertura da conta deve ser anterior à data do alerta")
     fim = date(alerta.year, alerta.month, 1) if alerta else None
     return {"inicio": somar_meses(fim, -5) if fim else None, "fim": fim, "mes_mudanca": fim,
             "data_conta": (data_conta or "").strip(), "valor": (valor or "").strip()}, erros
+
+
+def validar_datas_conta(data_conta: str, data_ultimo_reporte: str, data_alerta: str,
+                        conta_ja_validada: bool = False) -> List[str]:
+    """Data de abertura da conta (obrigatória, anterior ao alerta) e data do último reporte (opcional: se vier,
+    tem de ser uma data válida, a partir da abertura da conta e não depois do alerta)."""
+    erros: List[str] = []
+    alerta, conta, ultimo = parse_data_br(data_alerta), parse_data_br(data_conta), parse_data_br(data_ultimo_reporte)
+    if not conta:
+        if not conta_ja_validada:
+            erros.append("Data de abertura da conta (use DD/MM/AAAA)")
+    elif alerta and conta >= alerta and not conta_ja_validada:
+        erros.append("A data de abertura da conta deve ser anterior à data do alerta")
+    if (data_ultimo_reporte or "").strip():
+        if not ultimo:
+            erros.append("Data do último reporte (use DD/MM/AAAA ou deixe em branco)")
+        elif alerta and ultimo > alerta:
+            erros.append("A data do último reporte não pode ser depois da data do alerta")
+        elif conta and ultimo < conta:
+            erros.append("A data do último reporte não pode ser antes da abertura da conta")
+    return erros
 
 
 _RE_FRAGMENTACAO = re.compile(r"fragment")
@@ -1106,7 +1139,7 @@ def aplicar_dados_extraidos(caso: Caso, dados: Dict[str, Any], hoje: Optional[da
     outras_info = kyc.get("outrasInformacoes")
     if isinstance(outras_info, list):
         outras_info = "\n".join(_txt(x) for x in outras_info if _txt(x))
-    _set(caso, "outras_info", _txt(outras_info))
+    _set(caso, "outras_info", "\n".join(separar_informacoes(_txt(outras_info))))
 
     # ---- Bloco 3: movimentações ----------------------------------------------
     periodo = _txt(mov.get("periodo"))
@@ -1143,7 +1176,9 @@ def aplicar_dados_extraidos(caso: Caso, dados: Dict[str, Any], hoje: Optional[da
     if isinstance(mud, dict) and _simnao(mud.get("houve")) == "Sim":
         caso.comp_mudanca_comportamento = gerar_narrativa_mudanca_comportamento(
             caso.mov_periodo, _txt(mud.get("valorAproximado")), hoje)
-    _set(caso, "comp_data_abertura_ultimo_reporte", _txt(thun.get("dataAberturaContaUltimoReporte")))
+    _set(caso, "comp_data_abertura_ultimo_reporte",
+         _txt(_pick(thun, "dataAberturaConta", "dataAberturaContaUltimoReporte")))
+    _set(caso, "comp_data_ultimo_reporte", _txt(thun.get("dataUltimoReporte")))
 
     if isinstance(outras, list):
         itens = [OutraMovimentacao(tipo=_tipo_outra_mov(o.get("tipo")), info=_txt(o.get("info")))

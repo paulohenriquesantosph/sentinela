@@ -390,6 +390,10 @@ h1,h2,h3,h4{ font-family:var(--serif) !important; color:var(--purple-deep) !impo
 }
 .sx-pill-l{ font-family:var(--mono); font-size:9.5px; letter-spacing:.07em; color:var(--ink-soft); text-transform:uppercase; }
 .sx-pill-v{ font-family:var(--sans); font-weight:700; font-size:14px; color:var(--ink); overflow-wrap:anywhere; }
+.sx-pills-destaque{ gap:12px 14px; margin:6px 0 26px; }
+.sx-pill.destaque{ padding:10px 20px 11px; }
+.sx-pill.destaque .sx-pill-l{ font-size:12px; }
+.sx-pill.destaque .sx-pill-v{ font-size:20px; }
 .sx-pill.gde .sx-pill-v{ font-family:var(--sans); font-size:26px; font-weight:700; }
 .sx-pill.verde .sx-pill-v{ color:var(--risk-baixo); } .sx-pill.vermelho .sx-pill-v{ color:var(--risk-alto); }
 .sx-pill.verde, .sx-pill.vermelho{ border-color:var(--line); }
@@ -691,8 +695,10 @@ def pilula(rotulo: str, valor: str, extra: str = "") -> str:
             f'<span class="sx-pill-v">{escape(valor)}</span></div>')
 
 
-def pilulas(itens: List[Tuple[str, str]]) -> str:
-    return '<div class="sx-pills">' + "".join(pilula(r, v) for r, v in itens) + "</div>"
+def pilulas(itens: List[Tuple[str, str]], destaque: bool = False) -> str:
+    """Com destaque=True (períodos e totais das movimentações): letras maiores e mais espaço até o que vem depois."""
+    return (f'<div class="sx-pills{" sx-pills-destaque" if destaque else ""}">'
+            + "".join(pilula(r, v, "destaque" if destaque else "") for r, v in itens) + "</div>")
 
 
 def req(rotulo: str) -> str:

@@ -41,6 +41,7 @@ from reportlab.platypus import (
 )
 
 import core
+from core import separar_informacoes
 from opcoes import (
     JURISPRUDENCIA_NUPAGAMENTOS, JURISPRUDENCIA_REPORTAR_NUINVEST,
     JURISPRUDENCIA_REPORTAR_CANCELAR_NUINVEST,
@@ -186,15 +187,18 @@ def _subtitulo(ctx: _Ctx, texto: str) -> List[Any]:
             _linha(PURPLE_SOFT, (1, 2), 0.9, 0, 5)]
 
 
-def _pilula(ctx: _Ctx, rotulo: str, valor: str, cor=None) -> Tuple[Table, float]:
+def _pilula(ctx: _Ctx, rotulo: str, valor: str, cor=None, destaque: bool = False) -> Tuple[Table, float]:
     """Caixa com rótulo pequeno em caixa-alta e valor em negrito."""
     valor = valor if (valor or "").strip() else "—"
     rot = rotulo.upper()
-    lw = stringWidth(rot, MONO_B, 6.3)
-    vw = stringWidth(valor.replace("\n", " "), SANS_B, 9.2)
-    w = min(max(lw, vw) + 18, ctx.largura)
-    estilo_v = ParagraphStyle("pvc", parent=ctx.st["pv"], textColor=cor or INK)
-    t = Table([[Paragraph(_t(rot), ctx.st["pl"])], [Paragraph(_t(valor), estilo_v)]], colWidths=[w])
+    tl, tv = (8.5, 13.5) if destaque else (6.3, 9.2)  # destaque: períodos e totais das movimentações
+    lw = stringWidth(rot, MONO_B, tl)
+    vw = stringWidth(valor.replace("\n", " "), SANS_B, tv)
+    w = min(max(lw, vw) + (26 if destaque else 18), ctx.largura)
+    estilo_v = ParagraphStyle("pvc", parent=ctx.st["pv"], textColor=cor or INK,
+                              **({"fontSize": tv, "leading": tv + 3} if destaque else {}))
+    estilo_l = (ParagraphStyle("plc", parent=ctx.st["pl"], fontSize=tl, leading=tl + 2) if destaque else ctx.st["pl"])
+    t = Table([[Paragraph(_t(rot), estilo_l)], [Paragraph(_t(valor), estilo_v)]], colWidths=[w])
     t.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), PAPER_ALT),
         ("BOX", (0, 0), (-1, -1), 0.8, LINE),
@@ -213,7 +217,8 @@ def _bloco(ctx: _Ctx, titulo: str, itens: List[Tuple[str, str]], cores: Optional
     return _subtitulo(ctx, titulo) + _pilulas(ctx, itens, cores)
 
 
-def _pilulas(ctx: _Ctx, itens: List[Tuple[str, str]], cores: Optional[dict] = None) -> List[Any]:
+def _pilulas(ctx: _Ctx, itens: List[Tuple[str, str]], cores: Optional[dict] = None,
+             destaque: bool = False) -> List[Any]:
     """Distribui as pílulas em linhas que cabem na largura da página."""
     gap = 5
     linhas: List[List[Tuple[Table, float]]] = [[]]
@@ -221,7 +226,7 @@ def _pilulas(ctx: _Ctx, itens: List[Tuple[str, str]], cores: Optional[dict] = No
     # campos sem valor não aparecem no dossiê
     itens = [(r, v) for r, v in itens if (v or "").strip() and (v or "").strip() != "—"]
     for rotulo, valor in itens:
-        p, w = _pilula(ctx, rotulo, valor, (cores or {}).get(rotulo))
+        p, w = _pilula(ctx, rotulo, valor, (cores or {}).get(rotulo), destaque)
         if linhas[-1] and uso + gap + w > ctx.largura:
             linhas.append([])
             uso = 0.0
@@ -245,7 +250,9 @@ def _pilulas(ctx: _Ctx, itens: List[Tuple[str, str]], cores: Optional[dict] = No
             ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
         ]))
         out.append(t)
-        out.append(Spacer(1, 4))
+        out.append(Spacer(1, 6 if destaque else 4))
+    if destaque and out:
+        out.append(Spacer(1, 12))  # mais espaço entre os totais e as descrições das contrapartes
     return out
 
 
@@ -256,9 +263,8 @@ def _texto(ctx: _Ctx, texto: Any, vazio: str = "", estilo: str = "texto") -> Par
 def _linhas(ctx: _Ctx, texto: Any) -> List[Any]:
     """Uma informação por linha: cada linha vira um parágrafo, com espaço entre elas."""
     out: List[Any] = []
-    for l in str(texto or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        if l.strip():
-            out += [Paragraph(_t(l.strip()), ctx.st["texto"]), Spacer(1, 7)]
+    for l in separar_informacoes(texto):
+        out += [Paragraph(_t(l), ctx.st["texto"]), Spacer(1, 7)]
     return out
 
 
@@ -437,7 +443,8 @@ def _fmt_pct(p: float) -> str:
 def _secao_movimentacoes(ctx: _Ctx, caso) -> List[Any]:
     out = _titulo_secao(ctx, "3. Resumo de Movimentações")
     out += _pilulas(ctx, [("Período", caso.mov_periodo), ("Total de créditos", caso.mov_total_credito),
-                          ("Total de contrapartes (crédito)", caso.mov_total_contrapartes_credito)])
+                          ("Total de contrapartes (crédito)", caso.mov_total_contrapartes_credito)],
+                  destaque=True)
     if caso.contrapartes_credito:
         out += _subtitulo(ctx, "Contrapartes Principais de Crédito")
     for c in caso.contrapartes_credito:
@@ -447,8 +454,10 @@ def _secao_movimentacoes(ctx: _Ctx, caso) -> List[Any]:
         out.append(Paragraph(f"{_fmt_pct(resto)}% restante é referente às demais contrapartes de crédito",
                              ctx.st["texto"]))
         out.append(Spacer(1, 4))
+    out.append(Spacer(1, 14))
     out += _pilulas(ctx, [("Total de débitos", caso.mov_total_debito),
-                          ("Total de contrapartes (débito)", caso.mov_total_contrapartes_debito)])
+                          ("Total de contrapartes (débito)", caso.mov_total_contrapartes_debito)],
+                  destaque=True)
     if caso.contrapartes_debito:
         out += _subtitulo(ctx, "Contrapartes Principais de Débito")
     for c in caso.contrapartes_debito:
@@ -562,13 +571,13 @@ def _secao_thundera(ctx: _Ctx, caso, grafico_png: Optional[bytes]) -> List[Any]:
         out.append(KeepTogether(tc))
     if caso.comp_mudanca_comportamento.strip():
         # só os meses e valores movimentados: o dossiê não afirma se houve mudança de comportamento
-        out += _subtitulo(ctx, "Valores Movimentados por Mês")
+        out += _subtitulo(ctx, "Valores Movimentados por Mês (últimos seis meses)")
         for linha in caso.comp_mudanca_comportamento.splitlines():
             if linha.strip():
                 out.append(Paragraph(_t(linha), ctx.st["texto"]))
     out.append(Spacer(1, 4))
-    out += _pilulas(ctx, [("Data de abertura da conta/data do último reporte",
-                           caso.comp_data_abertura_ultimo_reporte)])
+    out += _pilulas(ctx, [("Data de abertura da conta", caso.comp_data_abertura_ultimo_reporte),
+                          ("Data do último reporte", core.ultimo_reporte_ou_sem_historico(caso))])
     return out
 
 

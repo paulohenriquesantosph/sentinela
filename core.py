@@ -115,6 +115,30 @@ def numero_caso_valido(numero: str) -> bool:
 # Valores monetários e datas
 # ---------------------------------------------------------------------------
 
+TEXTO_SEM_HISTORICO_AML = "Não há Histórico de AML"
+
+
+def ultimo_reporte_ou_sem_historico(caso: Any) -> str:
+    """Data do último reporte; sem preenchimento, o dossiê (tela e PDF) diz que não há Histórico de AML."""
+    return (getattr(caso, "comp_data_ultimo_reporte", "") or "").strip() or TEXTO_SEM_HISTORICO_AML
+
+
+def separar_informacoes(texto: Any) -> List[str]:
+    """Uma informação por linha: quebra o texto em linhas, tira marcadores (-, •, *) e separa 'Rótulo: valor; Rótulo: valor'
+    quando todos os trechos separados por ';' trazem o seu próprio rótulo (assim não junta informações na mesma linha)."""
+    saida: List[str] = []
+    for linha in str(texto or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        linha = re.sub(r"^\s*(?:[-•*·–]\s+)", "", linha).strip()
+        if not linha:
+            continue
+        partes = [p.strip() for p in linha.split(";") if p.strip()]
+        if len(partes) > 1 and all(re.match(r"[^:]{2,60}:\s*\S", p) for p in partes):
+            saida += partes
+        else:
+            saida.append(linha)
+    return saida
+
+
 def parse_valor_br(valor_str: Any) -> float:
     """Converte 'R$1.234,56', '1.234,56', '500 mil', '1,5 milhão'... em float.
     Retorna 0.0 se não conseguir interpretar."""
@@ -359,7 +383,8 @@ class Caso:
     pix_itens: List[MensagemPix] = field(default_factory=list)
     comp_evasao: str = ""             # Rápida/Sem Rápida Evasão, Só Créditos ou Só Débitos
     comp_mudanca_comportamento: str = ""
-    comp_data_abertura_ultimo_reporte: str = ""
+    comp_data_abertura_ultimo_reporte: str = ""  # DATA DE ABERTURA DA CONTA (nome antigo mantido p/ os dossiês já salvos)
+    comp_data_ultimo_reporte: str = ""           # opcional; vazio = "Não há Histórico de AML"
     # Séries diárias do gráfico (guardadas para o gráfico não mudar a cada abertura)
     timeline_inicio: str = ""         # DD/MM/AAAA do primeiro dia
     timeline_creditos: List[float] = field(default_factory=list)
@@ -507,6 +532,8 @@ def validar_caso(caso: Caso) -> List[str]:
             faltando.append("Renda Presumida do Cliente")
         if caso.genero not in ("M", "F"):
             faltando.append("Gênero do cliente")
+    if not caso.comp_data_abertura_ultimo_reporte.strip():
+        faltando.append("Data de Abertura da Conta")
     if not caso.mov_periodo.strip():
         faltando.append("Período")
     if not caso.mov_total_credito.strip():

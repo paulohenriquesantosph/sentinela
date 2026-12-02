@@ -1410,6 +1410,19 @@ class TestInvencao(unittest.TestCase):
             self.assertFalse(ia.autoriza_invencao(t), t)
 
 
+class TestDatasDaConta(unittest.TestCase):
+    def test_abertura_obrigatoria_e_ultimo_reporte_opcional(self):
+        self.assertEqual(ia.validar_datas_conta("10/01/2020", "", "15/06/2026"), [])
+        self.assertTrue(ia.validar_datas_conta("", "", "15/06/2026"))
+        self.assertTrue(ia.validar_datas_conta("10/01/2027", "", "15/06/2026"))
+
+    def test_ultimo_reporte_preenchido_precisa_ser_valido(self):
+        self.assertEqual(ia.validar_datas_conta("10/01/2020", "05/03/2026", "15/06/2026"), [])
+        self.assertTrue(ia.validar_datas_conta("10/01/2020", "abc", "15/06/2026"))
+        self.assertTrue(ia.validar_datas_conta("10/01/2020", "01/01/2019", "15/06/2026"))
+        self.assertTrue(ia.validar_datas_conta("10/01/2020", "01/01/2027", "15/06/2026"))
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -1590,3 +1603,16 @@ class KycEstruturadoEAtalhosTests(unittest.TestCase):
         self.assertIn("Outras movimentações — Saques: R$ 15.000,00", r["Movimentações"])
         self.assertTrue(any(x.startswith("Fragmentação: Sim") for x in r["Comportamentos"]))
         self.assertIn("Timeline de transferências: Rápida Evasão", r["Comportamentos"])
+
+
+class TestDatasDaConta(unittest.TestCase):
+    def test_abertura_obrigatoria_e_ultimo_reporte_opcional(self):
+        self.assertEqual(ia.validar_datas_conta("10/01/2020", "", "15/06/2026"), [])
+        self.assertTrue(ia.validar_datas_conta("", "", "15/06/2026"))
+        self.assertTrue(ia.validar_datas_conta("10/01/2027", "", "15/06/2026"))
+
+    def test_ultimo_reporte_preenchido_precisa_ser_valido(self):
+        self.assertEqual(ia.validar_datas_conta("10/01/2020", "05/03/2026", "15/06/2026"), [])
+        self.assertTrue(ia.validar_datas_conta("10/01/2020", "abc", "15/06/2026"))
+        self.assertTrue(ia.validar_datas_conta("10/01/2020", "01/01/2019", "15/06/2026"))
+        self.assertTrue(ia.validar_datas_conta("10/01/2020", "01/01/2027", "15/06/2026"))

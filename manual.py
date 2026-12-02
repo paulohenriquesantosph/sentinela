@@ -37,6 +37,9 @@ SECAO_VALIDACAO = """
 <div class="sx-man">
 <h3>Validando um Caso Antes de Adicionar ao Sentinela</h3>
 <p>Antes de adicionar um caso no Sentinela, ele precisa ser <b>validado com o IC4 do seu time</b>.</p>
+<p>Além disso, o caso registrado no Sentinela deve <b>se inspirar em um caso real que já tenha sido validado pelo
+time de Qualidade</b> por meio das <b>monitorias de qualidade</b>. Assim garantimos a <b>conformidade com o time de
+Qualidade</b>: a calibração parte de um caso que já passou pela régua deles.</p>
 <div class="sx-man-aviso"><b class="t">Exceção</b>
 Casos avaliados por qualidade com <b>nota 100</b> podem ser adicionados ao Sentinela <b>sem necessidade de
 calibração com o IC4 da unit</b>.</div>
@@ -126,6 +129,9 @@ SECAO_AUTO = """
 <h3>Como criar um caso via instruções automáticas</h3>
 <p>Aqui você <b>conta o caso em texto</b> e o Sentinela preenche o formulário. Siga o passo a passo abaixo, na ordem:
 cada passo traz um print da tela. Como escrever em cada caixa está na seção 6 do menu.</p>
+<p><b>Datas da conta:</b> informe a <b>Data de abertura da conta</b> (obrigatória) e, se houver, a <b>Data do último
+reporte</b> (opcional; sem ela, o dossiê informa "Não há Histórico de AML"). <b>NuInvest:</b> no KYC, inclua também os
+dados de KYC de NuInvest, que vão para Outras informações relevantes.</p>
 <p><b>PJ:</b> no KYC, informe Nome da Empresa, Data de Abertura, Ramo de Atividade, Porte, Faturamento Presumido,
 Endereço, Fachada e Presença Online (Sim ou Não) e, para cada sócio, Nome, Idade, Endereço, Renda Presumida,
 Patrimônio e os sinais de risco. <b>Under 18:</b> informe os dados do responsável legal.</p>
@@ -166,6 +172,14 @@ Renda presumida: R$ 3.500,00</pre>
 <li><b>Não falou, fica "Não".</b> Região de risco, PEP, mídia negativa, histórico de PLD e de fraude só viram "Sim" se você mencionar. "Não é PEP", por exemplo, não conta como menção.</li>
 <li><b>Citou mas esqueceu o detalhe?</b> Escreva a informação na mesma linha. Se não escrever, o Sentinela abre um campinho pra você completar.</li>
 <li><b>Sem dados?</b> Escreva "preencha com dados aleatórios" e ele cria cada informação no campo certo.</li>
+<li><b>Outras informações relevantes: uma informação por linha.</b> No dossiê e no PDF, cada informação sai em uma
+linha própria, com espaço entre elas, sem juntar uma com a outra. Se você escrever várias no mesmo trecho no formato
+<code>Rótulo: valor; Rótulo: valor</code> ou com marcadores (<code>-</code>, <code>•</code>), o Sentinela separa cada
+uma em sua linha. Isso vale para todos os tipos de caso.</li>
+<li><b>Caso NuInvest:</b> além das informações cadastrais do cliente, escreva na caixa de KYC os <b>dados de KYC de
+NuInvest</b> (por exemplo, perfil de investidor, patrimônio e produtos de investimento, origem dos recursos e tempo de
+relacionamento). Tudo o que for detalhado de NuInvest vai para <b>Outras informações relevantes</b>, uma por linha.
+Esse aviso só aparece quando o tipo escolhido é NuInvest.</li>
 </ul>
 </div>
 """
@@ -197,6 +211,9 @@ Empréstimo de R$ 20.000,00.</pre>
 <tr><td><code>uma delas é PEP / sócia de empresa / tem mídia negativa</code></td><td>Marca Sim na contraparte e pergunta o detalhe. <b>Quem você não citar fica "Não"</b>, e registro profissional e societário nunca são inventados.</td></tr>
 <tr><td><code>3 contrapartes são PEP</code></td><td>Uma contraparte para cada, com PEP marcado.</td></tr>
 </table>
+<p><b>No dossiê e no PDF</b>, o <b>período</b>, o <b>total de créditos</b> e o <b>total de débitos</b>, e o <b>total de
+contrapartes</b> aparecem em <b>destaque</b>: letras um pouco maiores e mais espaço até a descrição das contrapartes de
+crédito e de débito. Vale para todos os tipos de caso.</p>
 <p><b>Outras movimentações</b> (tudo que não for transferência bancária comum): cite o tipo e o valor, uma por
 linha, e o Sentinela cria a linha certa. No dossiê, cada linha sai separada das outras, com espaço entre elas.</p>
 <table>
@@ -248,12 +265,21 @@ movimentações.</p>
 <tr><td><code>Pix com mensagens "pagamento mercadoria" e "ajuda".</code></td><td>Uma linha de Pix por grupo de mensagens, com quantidade e exemplo.</td></tr>
 <tr><td><code>Rápida evasão dos valores recebidos.</code> / <code>Sem rápida evasão.</code></td><td>Timeline em Rápida Evasão ou Sem Rápida Evasão.</td></tr>
 <tr><td><code>Só créditos, sem débitos.</code> / <code>Só débitos, sem recebimentos.</code></td><td>Timeline de um lado só.</td></tr>
-<tr><td><code>Houve mudança de comportamento.</code></td><td>Aparecem dois campos: o <b>valor do mês da mudança</b> (opcional) e a <b>abertura da conta e/ou último reporte</b> (obrigatório, DD/MM/AAAA, antes do alerta). O Sentinela monta a narrativa: o último dos 6 meses é o mês do alerta e os outros 5 são os anteriores. Sem valor, ele cria um valor elevado, sempre abaixo do total do período.</td></tr>
+<tr><td><code>Houve mudança de comportamento.</code></td><td>Aparece o campo <b>valor do mês da mudança</b> (opcional). O Sentinela monta a narrativa: o último dos 6 meses é o mês do alerta e os outros 5 são os anteriores. Sem valor, ele cria um valor elevado, sempre abaixo do total do período. No dossiê e no PDF, o título fica <b>Valores Movimentados por Mês (últimos seis meses)</b>.</td></tr>
 <tr><td><code>Alta concentração em Carlos Lima.</code></td><td>A contraparte principal passa de 50%. Sem essa palavra, ninguém passa de 50%.</td></tr>
 <tr><td><code>Recebeu R$ 200.000,00 em bitcoin, enviado em seguida a uma exchange.</code> (Cripto)</td><td>Timeline de criptomoedas com o montante e o modo de evasão.</td></tr>
 </table>
 <p>Se você marcar um atalho <b>e</b> escrever o mesmo na caixa, não tem problema: o efeito não é dobrado. A timeline
 escolhida no campo tem prioridade sobre a que estiver escrita no texto.</p>
+
+<p><b>Datas da conta (sempre, com ou sem mudança de comportamento).</b> Logo abaixo, o Sentinela pede duas datas, no
+formato DD/MM/AAAA:</p>
+<ul>
+<li><b>Data de abertura da conta (obrigatória).</b> Tem de ser anterior à data do alerta.</li>
+<li><b>Data do último reporte (opcional).</b> Se preencher, a data tem de ser válida, a partir da abertura da conta e
+não depois do alerta. <b>Se deixar em branco, o dossiê e o PDF informam "Não há Histórico de AML".</b></li>
+</ul>
+<p>Vale para todos os tipos de caso, no preenchimento automático e no manual.</p>
 </div>
 """
 
@@ -348,9 +374,9 @@ PASSOS_DEPOIS_DE_GERAR: List[Passo] = [
 PASSOS_ZERO: List[Passo] = [
     ("Escolha o modo manual", "Depois de escolher o tipo de caso, na Etapa 2 clique em <b>Preencher manualmente</b>.", "z01_modo_manual.png"),
     ("Bloco 1: Alerta / Sentença", "Preencha o fator gerador/alerta, a data do alerta e a descrição da sentença.", "z02_bloco1.png"),
-    ("Bloco 2: KYC", "Preencha os dados do cliente, o cadastro e os sinais (registro societário, região de risco, PEP, mídia negativa, histórico de PLD e de fraude). Ao marcar \"Sim\" num sinal, aparece o campo do detalhe. Em <b>Outras informações relevantes</b>, escreva uma informação por linha.", "z03_bloco2.png"),
+    ("Bloco 2: KYC", "Preencha os dados do cliente, o cadastro e os sinais (registro societário, região de risco, PEP, mídia negativa, histórico de PLD e de fraude). Ao marcar \"Sim\" num sinal, aparece o campo do detalhe. Em <b>Outras informações relevantes</b>, escreva uma informação por linha. No caso NuInvest, os dados de KYC de NuInvest vão aqui.", "z03_bloco2.png"),
     ("Bloco 3: Resumo de movimentações", "Informe o período, os totais de crédito e de débito, as contrapartes e as <b>Outras movimentações</b>.", "z04_bloco3.png"),
-    ("Bloco 4: Thundera AML 360", "Preencha arredondamento, mensagens Pix, a <b>Timeline de transferências</b> e a mudança de comportamento.", "z05_bloco4.png"),
+    ("Bloco 4: Thundera AML 360", "Preencha arredondamento, mensagens Pix, a <b>Timeline de transferências</b> e a mudança de comportamento. Informe a <b>Data de abertura da conta</b> (obrigatória, ★) e, se houver, a <b>Data do último reporte</b> (opcional): sem ela, o dossiê informa \"Não há Histórico de AML\".", "z05_bloco4.png"),
     ("Timeline de transferências", "Escolha o tipo (por exemplo, Rápida Evasão) e clique em <b>Gerar/atualizar gráfico</b>. O gráfico usa o período e os totais do Bloco 3.", "z06_timeline.png"),
     ("Gerar o dossiê", "Confira os campos com ★ e clique em <b>Gerar dossiê do caso</b>.", "z07_gerar_dossie.png"),
 ]
@@ -361,7 +387,7 @@ PASSOS_AUTO: List[Passo] = [
     ("Etapa 2: modo de preenchimento", "Clique em <b>Preencher com instruções (automático)</b>.", "a03_modo.png"),
     ("Alerta e sentença", "Preencha o <b>Nome do alerta</b>, a <b>Data do alerta</b> e a <b>Sentença</b>. O automático nunca altera esses três.", "a04_alerta.png"),
     ("As três caixas", "Conte o caso em <b>Informações do KYC</b>, <b>Movimentações</b> e <b>Comportamentos</b>. Como escrever em cada uma está na seção 6 do menu.", "k01_caixa_kyc.png"),
-    ("Perguntas do Sentinela", "Clique em <b>Preencher automaticamente</b>. Se faltar algum detalhe, o Sentinela pergunta: o detalhe de um sinal que você citou, os dados da empresa de um registro societário (você pode marcar \"pode preencher aleatoriamente?\") ou a data de abertura da conta.", "a05_perguntas.png"),
+    ("Perguntas do Sentinela", "Clique em <b>Preencher automaticamente</b>. Se faltar algum detalhe, o Sentinela pergunta: o detalhe de um sinal que você citou, os dados da empresa de um registro societário (você pode marcar \"pode preencher aleatoriamente?\") ou a data de abertura da conta (obrigatória). A data do último reporte é opcional: sem ela, o dossiê informa \"Não há Histórico de AML\".", "a05_perguntas.png"),
     ("O que o Sentinela entendeu", "Antes de abrir o formulário, o Sentinela mostra o resumo do que vai preencher. Se estiver certo, clique em <b>Abrir formulário preenchido</b>. Se algo estiver errado, clique em <b>Voltar e editar</b>.", "a06_o_que_entendeu.png"),
     ("Formulário preenchido", "O formulário abre com os dados. <b>Revise os Blocos 1 a 4</b>: o que você não informou fica em branco, e você pode completar na mão.", "a07_formulario_preenchido.png"),
 ] + PASSOS_DEPOIS_DE_GERAR + [
@@ -387,7 +413,7 @@ PASSOS_COMP: List[Passo] = [
     ("2. Marque o que vale para o caso", "Clique nos que se aplicam. Não precisa digitar nada.", "c02_atalhos_marcados.png"),
     ("3. Escolha a Timeline de transações", "No campo <b>Timeline de transferências (opcional)</b>, escolha: Rápida Evasão, Sem Rápida Evasão, Só Créditos ou Só Débitos.", "c03_timeline_opcoes.png"),
     ("4. Escreva o que não tem atalho", "Na caixa <b>Informações dos Comportamentos do cliente</b>, escreva o restante, como as mensagens de Pix.", "c04_caixa_comportamentos.png"),
-    ("5. Mudança de comportamento", "Ao marcar a mudança de comportamento, aparecem dois campos: o valor do mês da mudança (opcional) e a <b>abertura da conta e/ou último reporte</b> (obrigatório, antes da data do alerta).", "c05_mudanca_de_comportamento.png"),
+    ("5. Mudança de comportamento e datas da conta", "Ao marcar a mudança de comportamento, aparece o campo do valor do mês da mudança (opcional). As duas datas da conta aparecem sempre: a <b>data de abertura da conta</b> (obrigatória, antes da data do alerta) e a <b>data do último reporte</b> (opcional). No dossiê, o título dos meses fica <b>Valores Movimentados por Mês (últimos seis meses)</b>.", "c05_mudanca_de_comportamento.png"),
     ("6. Confira o Bloco 4", "Arredondamento, Pix, timeline e mudança de comportamento chegam preenchidos no formulário.", "c06_formulario_thundera.png"),
     ("7. Gráfico da Timeline de Transações", "A timeline escolhida vira o gráfico de transferências, montado com o período e os totais do Bloco 3.", "c07_grafico_timeline.png"),
 ]
