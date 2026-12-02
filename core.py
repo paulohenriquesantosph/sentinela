@@ -127,6 +127,15 @@ def caso_combina_com_busca(item: Dict[str, Any], termo: str) -> bool:
     return any(trecho in str(item.get(k) or "").lower() for k in ("numero_caso", "nome_cliente", "analista_email"))
 
 
+def qtd_reportes_valida(valor: Any) -> bool:
+    """Quantidade de reportes anteriores: vazio (opcional) ou só dígitos, de 0 em diante."""
+    v = str(valor or "").strip()
+    return not v or v.isdigit()
+
+
+ERRO_QTD_REPORTES = "Quantidade de reportes anteriores (apenas número, de 0 em diante)"
+
+
 def ultimo_reporte_ou_sem_historico(caso: Any) -> str:
     """Data do último reporte; sem preenchimento, o dossiê (tela e PDF) diz que não há Histórico de AML."""
     return (getattr(caso, "comp_data_ultimo_reporte", "") or "").strip() or TEXTO_SEM_HISTORICO_AML
@@ -394,6 +403,7 @@ class Caso:
     comp_mudanca_comportamento: str = ""
     comp_data_abertura_ultimo_reporte: str = ""  # DATA DE ABERTURA DA CONTA (nome antigo mantido p/ os dossiês já salvos)
     comp_data_ultimo_reporte: str = ""           # opcional; vazio = "Não há Histórico de AML"
+    comp_qtd_reportes_anteriores: str = ""       # opcional; só número, de 0 em diante
     analista_email: str = ""                     # e-mail de quem registrou o caso no Sentinela (login do Databricks)
     # Séries diárias do gráfico (guardadas para o gráfico não mudar a cada abertura)
     timeline_inicio: str = ""         # DD/MM/AAAA do primeiro dia

@@ -39,7 +39,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import requests
 
 from core import (
-    separar_informacoes,
+    separar_informacoes, qtd_reportes_valida, ERRO_QTD_REPORTES,
     Caso, ContraparteMovimentacao, OutraMovimentacao, ItemArredondamento,
     MensagemPix, Socio, TIPO_PJ, TIPO_UNDER18, TIPO_CRIPTO, TIPO_NUINVEST, TIPOS_REGIAO_RISCO_1,
     TIPOS_PEP, TIPOS_OUTRAS_MOV, parse_valor_br, formatar_brl,
@@ -86,7 +86,8 @@ _BLOCO_MOVIMENTACOES = (
     '    "evasao": "Rápida Evasão, Sem Rápida Evasão, Só Créditos (Sem Débitos), Só Débitos (Sem Créditos) ou vazio",\n'
     '    "mudancaComportamento": {"houve": "Sim ou Não", "valorAproximado": "R$X,00"},\n'
     '    "dataAberturaConta": "DD/MM/AAAA",\n'
-    '    "dataUltimoReporte": "DD/MM/AAAA ou vazio"\n'
+    '    "dataUltimoReporte": "DD/MM/AAAA ou vazio",\n'
+    '    "quantidadeReportesAnteriores": "número inteiro (0 ou mais) ou vazio"\n'
     '  },\n'
     '  "outrasMovimentacoes": [{"tipo": "Saques ou Boletos ou Gastos Cartão de Crédito ou Gastos Cartão de Débito '
     'ou Empréstimos ou Criptomoedas ou Investimentos ou Outros", "info": ""}]\n'
@@ -166,7 +167,7 @@ REGRAS (siga todas):
     - "kyc" (dados do cliente, PEP, região de risco, históricos, sócios, responsável legal, outras informações) vem SÓ do bloco de KYC;
     - "movimentacoes" (período, totais e contrapartes de crédito e débito) e "outrasMovimentacoes" vêm SÓ do bloco de MOVIMENTAÇÕES; para "outrasMovimentacoes" vale a regra 10 com este bloco no lugar de "OUTRAS MOVIMENTAÇÕES (NÃO BANCÁRIAS)": só o que NÃO for transferência bancária comum (saques, boletos, cartões, empréstimos, criptomoedas, investimentos); sem isso, devolva [];
     - No bloco de MOVIMENTAÇÕES, cada linha ou parágrafo que descreve uma pessoa ou empresa é UMA contraparte distinta: crie uma entrada separada para cada uma, com os dados (nome, idade, cidade, registros, sinais de KYC, valor) só daquela linha; nunca misture dados de linhas diferentes numa mesma contraparte. O lado (crédito ou débito) vem da própria linha ou do contexto mais próximo;
-    - "thundera" (arredondamento, pix, evasao, mudancaComportamento, dataAberturaConta, dataUltimoReporte) vem SÓ do bloco de COMPORTAMENTOS.
+    - "thundera" (arredondamento, pix, evasao, mudancaComportamento, dataAberturaConta, dataUltimoReporte, quantidadeReportesAnteriores) vem SÓ do bloco de COMPORTAMENTOS.
     Bloco vazio ("(vazio)") significa que a seção correspondente não tem informação: deixe "" (ou [] para listas). As linhas de apoio no topo da mensagem (INVENÇÃO AUTORIZADA, FRAGMENTAÇÃO etc.) valem para o caso todo.
 """
 
@@ -394,10 +395,12 @@ def validar_mudanca(data_conta: str, data_alerta: str, valor: str = "") -> Tuple
 
 
 def validar_datas_conta(data_conta: str, data_ultimo_reporte: str, data_alerta: str,
-                        conta_ja_validada: bool = False) -> List[str]:
+                        conta_ja_validada: bool = False, qtd_reportes: str = "") -> List[str]:
     """Data de abertura da conta (obrigatória, anterior ao alerta) e data do último reporte (opcional: se vier,
     tem de ser uma data válida, a partir da abertura da conta e não depois do alerta)."""
     erros: List[str] = []
+    if not qtd_reportes_valida(qtd_reportes):
+        erros.append(ERRO_QTD_REPORTES)
     alerta, conta, ultimo = parse_data_br(data_alerta), parse_data_br(data_conta), parse_data_br(data_ultimo_reporte)
     if not conta:
         if not conta_ja_validada:
@@ -1179,6 +1182,8 @@ def aplicar_dados_extraidos(caso: Caso, dados: Dict[str, Any], hoje: Optional[da
     _set(caso, "comp_data_abertura_ultimo_reporte",
          _txt(_pick(thun, "dataAberturaConta", "dataAberturaContaUltimoReporte")))
     _set(caso, "comp_data_ultimo_reporte", _txt(thun.get("dataUltimoReporte")))
+    qtd = _txt(thun.get("quantidadeReportesAnteriores"))
+    _set(caso, "comp_qtd_reportes_anteriores", qtd if qtd_reportes_valida(qtd) else "")
 
     if isinstance(outras, list):
         itens = [OutraMovimentacao(tipo=_tipo_outra_mov(o.get("tipo")), info=_txt(o.get("info")))

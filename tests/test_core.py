@@ -412,5 +412,22 @@ class TestDatasDaConta(unittest.TestCase):
         self.assertTrue(pdf_dossie.gerar_pdf_dossie(c).startswith(b"%PDF"))
 
 
+class TestQtdReportesAnteriores(unittest.TestCase):
+    def test_so_numero_de_zero_em_diante_e_opcional(self):
+        for ok in ("", "0", "3", "12", " 7 "):
+            self.assertTrue(core.qtd_reportes_valida(ok), ok)
+        for ruim in ("-1", "2,5", "abc", "1a", "1.0"):
+            self.assertFalse(core.qtd_reportes_valida(ruim), ruim)
+
+    def test_aparece_no_dossie_e_no_pdf_so_quando_preenchida(self):
+        import dossie_html
+        c = caso_joao()
+        self.assertNotIn("Quantidade de reportes anteriores", dossie_html.secao_thundera(c))
+        c.comp_qtd_reportes_anteriores = "0"
+        self.assertIn("Quantidade de reportes anteriores", dossie_html.secao_thundera(c))
+        import pdf_dossie
+        self.assertTrue(pdf_dossie.gerar_pdf_dossie(c).startswith(b"%PDF"))
+
+
 if __name__ == "__main__":
     unittest.main()

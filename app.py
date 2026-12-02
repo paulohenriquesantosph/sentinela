@@ -44,7 +44,7 @@ from core import (
     agora_iso, formatar_data_br, formatar_brl,
     TIPOS_CASO, TIPO_PJ, TIPO_UNDER18, TIPO_CRIPTO, TIPO_NUINVEST, TIPOS_REGIAO_RISCO_1, TIPOS_PEP, TIPOS_CONTRAPARTE,
     TIPOS_OUTRAS_MOV, OPCOES_EVASAO, OPCOES_EVASAO_CRIPTO, gerar_series_timeline_cripto, pilula_cripto, lados_da_timeline,
-    SO_CREDITOS, SO_DEBITOS, caso_combina_com_busca,
+    SO_CREDITOS, SO_DEBITOS, caso_combina_com_busca, qtd_reportes_valida, ERRO_QTD_REPORTES,
 )
 from opcoes import (
     DILIGENCIAS, RAZOES_CLEAR, RAZOES_CANCELAMENTO, JURISPRUDENCIA_NUPAGAMENTOS,
@@ -230,7 +230,7 @@ CAMPOS: List[tuple] = [
     ("f_arred", "comp_arredondamento"), ("f_pix", "comp_pix"), ("f_evasao", "comp_evasao"),
     ("f_evasao_cripto", "comp_evasao_cripto"),
     ("f_mudanca", "comp_mudanca_comportamento"), ("f_data_conta", "comp_data_abertura_ultimo_reporte"),
-    ("f_ultimo_reporte", "comp_data_ultimo_reporte"),
+    ("f_ultimo_reporte", "comp_data_ultimo_reporte"), ("f_qtd_reportes", "comp_qtd_reportes_anteriores"),
 ]
 
 CP_CAMPOS = [("tipo", "tipo"), ("pct", "porcentagem"), ("valor", "valor"), ("ntrans", "num_transacoes"),
@@ -509,9 +509,10 @@ def _preencher_com_ia() -> None:
             _txt("ia_mc_conta"), _txt("ia_data"), _txt("ia_mc_valor"))
         erros += erros_mc
         erros += ia.validar_datas_conta(_txt("ia_mc_conta"), _txt("ia_ultimo_reporte"), _txt("ia_data"),
-                                        conta_ja_validada=True)
+                                        conta_ja_validada=True, qtd_reportes=_txt("ia_qtd_reportes"))
     else:
-        erros += ia.validar_datas_conta(_txt("ia_mc_conta"), _txt("ia_ultimo_reporte"), _txt("ia_data"))
+        erros += ia.validar_datas_conta(_txt("ia_mc_conta"), _txt("ia_ultimo_reporte"), _txt("ia_data"),
+                                        qtd_reportes=_txt("ia_qtd_reportes"))
     if erros:
         ss.ia_erro = "Preencha: " + "; ".join(erros) + "."
         return
@@ -529,7 +530,8 @@ def _preencher_com_ia() -> None:
     # as duas datas informadas na tela valem mais que a leitura da IA; sem último reporte, o dossiê diz que não há
     # Histórico de AML
     caso.comp_data_abertura_ultimo_reporte = _txt("ia_mc_conta")
-    caso.comp_data_ultimo_reporte = _txt("ia_ultimo_reporte")
+    caso.comp_data_ultimo_reporte = _txt("ia_ultimo_reporte") or caso.comp_data_ultimo_reporte
+    caso.comp_qtd_reportes_anteriores = _txt("ia_qtd_reportes") or caso.comp_qtd_reportes_anteriores
     ia.zerar_sinais_nao_mencionados(caso, _texto_ia())
     ia.zerar_sinais_contrapartes(caso, _texto_ia())
     ia.marcar_sinais_do_texto_kyc(caso, _txt("ia_kyc"))
@@ -637,11 +639,14 @@ def tela_preenchimento_ia() -> None:
                     "total movimentado no período do alerta.")
         campo("Valor do mês da mudança (opcional)", "ia_mc_valor", ph="Ex: R$160.000,00",
               container=st.columns(2)[0], desabilitado=bloq)
-    estilo.dica("<b>Datas da conta.</b> A <b>data de abertura da conta</b> é obrigatória. A <b>data do último "
-                "reporte</b> é opcional: sem ela, o dossiê informa que <b>não há Histórico de AML</b>.")
-    v1, v2 = st.columns(2)
-    campo("Data de abertura da conta", "ia_mc_conta", obrig=True, ph="DD/MM/AAAA", container=v1, desabilitado=bloq)
-    campo("Data do último reporte (opcional)", "ia_ultimo_reporte", ph="DD/MM/AAAA", container=v2, desabilitado=bloq)
+    estilo.dica("<b>Datas da conta e reportes.</b> A <b>data de abertura da conta</b> é obrigatória. A <b>data do "
+                "último reporte</b> é opcional: sem ela, o dossiê informa que <b>não há Histórico de AML</b>. A "
+                "<b>quantidade de reportes anteriores</b> também é opcional: aceita só número, de 0 em diante.")
+    esquerda = st.columns(2)[0]  # um campo embaixo do outro
+    with esquerda:
+        campo("Data de abertura da conta", "ia_mc_conta", obrig=True, ph="DD/MM/AAAA", desabilitado=bloq)
+        campo("Data do último reporte (opcional)", "ia_ultimo_reporte", ph="DD/MM/AAAA", desabilitado=bloq)
+        campo("Quantidade de reportes anteriores (opcional)", "ia_qtd_reportes", ph="Ex: 2", desabilitado=bloq)
     if pend:
         _painel_kyc_pendente(pend["caso"])
     if conf:
@@ -790,6 +795,8 @@ def _gerar_dossie(tipo_caso: str) -> None:
     # Caso vindo do preenchimento automático: o que não foi informado fica em branco e some do dossiê,
     # então a geração não é barrada por campos vazios (no preenchimento manual a validação continua).
     faltando = [] if ss.get("origem_ia") else validar_caso(caso)
+    if not qtd_reportes_valida(caso.comp_qtd_reportes_anteriores):  # vale também para o caso vindo do automático
+        faltando.append(ERRO_QTD_REPORTES)
     if faltando:
         ss.erros_form = faltando
         ss.gerado_numero = None
@@ -1049,10 +1056,12 @@ def tela_formulario() -> None:
         if tipo_caso == TIPO_CRIPTO:
             _bloco_timeline_cripto()
         campo("Mudança de comportamento", "f_mudanca", area=True, altura=130)
-        d1, d2 = st.columns(2)
-        campo("Data de abertura da conta", "f_data_conta", obrig=True, ph="DD/MM/AAAA", container=d1)
-        campo("Data do último reporte (opcional)", "f_ultimo_reporte", ph="DD/MM/AAAA", container=d2)
-        estilo.nota("Sem data do último reporte, o dossiê informa que não há Histórico de AML.")
+        esquerda = st.columns(2)[0]  # um campo embaixo do outro
+        campo("Data de abertura da conta", "f_data_conta", obrig=True, ph="DD/MM/AAAA", container=esquerda)
+        campo("Data do último reporte (opcional)", "f_ultimo_reporte", ph="DD/MM/AAAA", container=esquerda)
+        campo("Quantidade de reportes anteriores (opcional)", "f_qtd_reportes", ph="Ex: 2", container=esquerda)
+        estilo.nota("Sem data do último reporte, o dossiê informa que não há Histórico de AML. A quantidade de "
+                    "reportes anteriores aceita só número, de 0 em diante.")
 
     estilo.nota("Parecer Final do Analista, Alíneas Específicas e Diligência ficam disponíveis para preenchimento "
                 "dentro do dossiê, após a geração — durante a calibração do time.")

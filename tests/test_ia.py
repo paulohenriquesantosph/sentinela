@@ -1616,3 +1616,9 @@ class TestDatasDaConta(unittest.TestCase):
         self.assertTrue(ia.validar_datas_conta("10/01/2020", "abc", "15/06/2026"))
         self.assertTrue(ia.validar_datas_conta("10/01/2020", "01/01/2019", "15/06/2026"))
         self.assertTrue(ia.validar_datas_conta("10/01/2020", "01/01/2027", "15/06/2026"))
+
+    def test_quantidade_de_reportes_so_numero(self):
+        self.assertEqual(ia.validar_datas_conta("10/01/2020", "", "15/06/2026", qtd_reportes="0"), [])
+        self.assertEqual(ia.validar_datas_conta("10/01/2020", "", "15/06/2026", qtd_reportes=""), [])
+        self.assertTrue(ia.validar_datas_conta("10/01/2020", "", "15/06/2026", qtd_reportes="abc"))
+        self.assertTrue(ia.validar_datas_conta("10/01/2020", "", "15/06/2026", qtd_reportes="-1"))

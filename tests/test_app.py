@@ -760,6 +760,44 @@ class TestGravacaoNaBase(BaseApp):
             self.clicar(at, "gerar_dossie")
             self.assertEqual(self.store.carregar_caso(at.session_state.gerado_numero).analista_email, "bruno@empresa.com")
 
+    def test_quantidade_de_reportes_so_numero_no_manual_e_no_automatico(self):
+        import dossie_html
+        # manual: texto barra; 0 e número passam e aparecem no dossiê; vazio fica de fora
+        for qtd, ok in (("abc", False), ("-1", False), ("0", True), ("4", True), ("", True)):
+            at = self.app()
+            self.ir_para_formulario(at, 0)
+            self.preencher(at, f_nome="Pedro Henrique Lima", f_idade="30", f_renda="R$2.000,00", f_qtd_reportes=qtd)
+            self.preencher_bloco3(at)
+            self.clicar(at, "gerar_dossie")
+            n = at.session_state.gerado_numero
+            self.assertEqual(bool(n), ok, (qtd, at.session_state.erros_form))
+            if n:
+                caso = self.store.carregar_caso(n)
+                self.assertEqual(caso.comp_qtd_reportes_anteriores, qtd)
+                self.assertEqual("Quantidade de reportes anteriores" in dossie_html.secao_thundera(caso), qtd != "")
+        # automático: campo sempre na tela, barra texto e leva o número ao formulário e ao dossiê
+        d = {"kyc": {}, "movimentacoes": {"periodo": "01/04/2026 até 30/06/2026", "totalCredito": "R$1.000,00"}}
+        with mock.patch("ia.extrair_dados_do_texto", return_value=d):
+            for qtd, ok in (("x", False), ("2", True)):
+                at = self.app()
+                self.clicar(at, "home_novo"); self.clicar(at, "tipo_0"); self.clicar(at, "modo_auto")
+                at.text_input(key="ia_fator").set_value("Transfer In")
+                at.text_area(key="ia_sentenca").set_value("Alerta.")
+                at.text_area(key="ia_kyc").set_value("Movimentou R$1.000,00. Preencha apenas o que eu informei.")
+                at.run()
+                at.text_input(key="ia_mc_conta").set_value("10/01/2020")
+                at.text_input(key="ia_qtd_reportes").set_value(qtd)
+                at.run()
+                at.button(key="ia_preencher").click().run()
+                self.confirmar(at)
+                self.assertEqual(at.session_state.tela == "formulario", ok, (qtd, at.session_state.ia_erro))
+                if ok:
+                    self.assertEqual(at.text_input(key="f_qtd_reportes").value, "2")
+                    self.clicar(at, "gerar_dossie")
+                    self.assertEqual(self.store.carregar_caso(at.session_state.gerado_numero).comp_qtd_reportes_anteriores, "2")
+                else:
+                    self.assertIn("Quantidade de reportes anteriores", at.session_state.ia_erro)
+
     def test_banco_completo_cai_para_os_arquivos_se_a_base_falhar(self):
         fake = self._fake()
         with mock.patch.dict(os.environ, {"SENTINELA_SQL_WAREHOUSE_ID": "wh1"}), \
