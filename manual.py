@@ -103,7 +103,13 @@ que você digitou <b>nesta tela</b>, para gerar o PDF. Por isso, <b>baixe o PDF 
 página</b>: depois disso, os dados dessas abas se perdem. O banco guarda só o caso original (as Informações do Caso).
 Como cada pessoa tem a sua tela, <b>vários grupos podem trabalhar no mesmo caso ao mesmo tempo</b>, sem interferir
 um no outro.</p>
-<p><b>Banco de Dossiês.</b> Você digita o <b>número do caso</b> e clica em <b>Buscar</b>, ou abre o <b>Banco de
+<p><b>Analista que registrou o caso.</b> Ao gerar o dossiê, o Sentinela guarda o <b>e-mail de quem registrou o
+caso</b>, pegando o login que você usa para entrar no Sentinela (você não digita nada). Isso vale para todos os tipos
+de caso e para os dois modos de preenchimento, manual e automático. O e-mail aparece no <b>Bloco 1 (Alerta /
+Sentença)</b> do dossiê e do PDF, como <b>Analista que registrou o caso</b>, e fica gravado no banco, na coluna
+<code>analista_email</code>. Dossiês gerados antes dessa mudança não têm o e-mail.</p>
+<p><b>Banco de Dossiês.</b> Você digita o <b>número do caso</b>, o <b>nome do cliente</b> ou o <b>e-mail do analista</b>
+(basta um pedaço, e maiúsculas e minúsculas não importam) e clica em <b>Buscar</b>, ou abre o <b>Banco de
 Dossiês - Completo</b>, que lista todos os casos salvos, <b>10 por página</b>, com os botões de página anterior,
 próxima página e voltar ao início. A lista mostra só o <b>número e o nome do cliente</b>.</p>
 <p><b>Número do caso.</b> Os casos são numerados em sequência: <code>2026-1</code>, <code>2026-2</code>,
@@ -359,13 +365,13 @@ Passo = Tuple[str, str, str]
 PASSOS_FLUXO: List[Passo] = [
     ("Home", "É a porta de entrada. O botão <b>Iniciar novo caso</b> começa um caso, e o <b>Banco de dossiês</b> abre os casos já salvos.", "a01_home.png"),
     ("Dossiê em três abas", "Depois de gerar, o dossiê abre em <b>Informações do Caso</b>, <b>Resolução do Caso</b> e <b>Avaliação de Qualidade</b>.", "a10_dossie_abas.png"),
-    ("Banco de Dossiês", "Busque pelo <b>número do caso</b> ou abra o <b>Banco de Dossiês - Completo</b>.", "a13_banco.png"),
+    ("Banco de Dossiês", "Busque pelo <b>número do caso</b>, pelo <b>nome do cliente</b> ou pelo <b>e-mail do analista</b> que registrou o caso, ou abra o <b>Banco de Dossiês - Completo</b>.", "a13_banco.png"),
     ("Banco de Dossiês - Completo", "Lista todos os casos salvos, <b>10 por página</b>, só com o número e o nome do cliente. Use <b>Página anterior</b>, <b>Próxima página</b> e <b>Voltar à página inicial do Banco de Dossiês</b>.", "a14_banco_completo.png"),
 ]
 
 PASSOS_DEPOIS_DE_GERAR: List[Passo] = [
     ("Gerar o dossiê", "Com tudo conferido e os campos com ★ preenchidos, clique em <b>Gerar dossiê do caso</b>. Se faltar algo obrigatório, o Sentinela avisa quais são.", "a08_gerar.png"),
-    ("Dossiê salvo", "O caso recebe o próximo número da sequência (por exemplo, <code>2026-3</code>) e é salvo no Banco de Dossiês. Clique para abrir o dossiê.", "a09_dossie_salvo.png"),
+    ("Dossiê salvo", "O caso recebe o próximo número da sequência (por exemplo, <code>2026-3</code>), registra o <b>e-mail do analista</b> que o gerou e é salvo no Banco de Dossiês. Clique para abrir o dossiê.", "a09_dossie_salvo.png"),
     ("As três abas", "O dossiê abre em <b>Informações do Caso</b>, que mostra só o que foi preenchido.", "a10_dossie_abas.png"),
     ("Resolução do Caso", "Preencha parecer, alíneas, jurisprudências, razões e diligência. No fim da aba tem <b>um único botão de salvar</b>, com o aviso para conferir tudo antes, e o <b>Baixar Resolução do Caso via PDF</b> logo abaixo (ele libera depois de salvar). O salvar guarda os dados só nesta tela: <b>nada vai para o banco</b>, então baixe o PDF antes de fechar a página.", "a11_resolucao.png"),
     ("Avaliação de Qualidade", "Marque os critérios, escreva o feedback e clique em <b>Salvar Avaliação</b>. Aqui ficam o PDF da avaliação e o <b>Baixar PDF Completo (3 Abas)</b>, que sai com o que está na tela. Depois de salvar, use <b>Reabrir para edição</b> se precisar mexer. Também aqui nada é gravado no banco.", "a12_avaliacao.png"),
@@ -391,7 +397,7 @@ PASSOS_AUTO: List[Passo] = [
     ("O que o Sentinela entendeu", "Antes de abrir o formulário, o Sentinela mostra o resumo do que vai preencher. Se estiver certo, clique em <b>Abrir formulário preenchido</b>. Se algo estiver errado, clique em <b>Voltar e editar</b>.", "a06_o_que_entendeu.png"),
     ("Formulário preenchido", "O formulário abre com os dados. <b>Revise os Blocos 1 a 4</b>: o que você não informou fica em branco, e você pode completar na mão.", "a07_formulario_preenchido.png"),
 ] + PASSOS_DEPOIS_DE_GERAR + [
-    ("Banco de Dossiês", "Para reabrir um caso depois, use o <b>Banco de dossiês</b>: busca por número ou <b>Banco de Dossiês - Completo</b>.", "a13_banco.png"),
+    ("Banco de Dossiês", "Para reabrir um caso depois, use o <b>Banco de dossiês</b>: busca por número, nome do cliente ou e-mail do analista, ou <b>Banco de Dossiês - Completo</b>.", "a13_banco.png"),
 ]
 
 PASSOS_KYC: List[Passo] = [

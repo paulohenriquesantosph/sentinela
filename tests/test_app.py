@@ -97,6 +97,9 @@ class TestNavegacao(BaseApp):
         self.assertEqual(at.session_state.tela, "home")
         self.clicar(at, "home_novo")
         self.assertEqual(at.session_state.tela, "escolher_tipo")
+        self.assertTrue(at.button(key="tipo_nupay").disabled)  # NuPay (em construção): só para registro
+        self.assertEqual(at.button(key="tipo_nupay").label, "NuPay (em construção)")
+        self.assertNotIn("NuPay", " ".join(TIPOS_CASO))
         self.clicar(at, "tipo_voltar")
         self.assertEqual(at.session_state.tela, "home")
         self.clicar(at, "home_novo")
@@ -117,7 +120,8 @@ class TestNavegacao(BaseApp):
         self.assertEqual(at.session_state.tela, "banco")
         at.text_input(key="banco_termo").set_value("CASO-00000000")
         self.clicar(at, "banco_buscar")
-        self.assertIn('Nenhum caso encontrado com o número "CASO-00000000"', _html(at))
+        self.assertIn('Nenhum caso encontrado com o número, nome do cliente ou e-mail do analista "CASO-00000000"',
+                      _html(at))
 
 
 class TestGerarDossie(BaseApp):
@@ -707,6 +711,54 @@ class TestGravacaoNaBase(BaseApp):
             at.text_input(key="banco_termo").set_value("so-na").run()
             self.clicar(at, "banco_buscar")
             self.assertIn("abrir_2026-SO-NA-BASE", [b.key for b in at.button])
+
+    def test_busca_por_nome_do_cliente_e_por_email_do_analista(self):
+        linhas = [["2026-7", "Maria da Base", "Cripto", "2099-01-01T10:00:00", "ana.souza@empresa.com"],
+                  ["2026-8", "Joao Outro", "PF", "2099-01-02T10:00:00", "bruno@empresa.com"]]
+        with mock.patch.dict(os.environ, {"SENTINELA_SQL_WAREHOUSE_ID": "wh1"}), \
+                mock.patch.object(gravacao_sql, "consultor_databricks", return_value=lambda sql, p: linhas):
+            for termo, esperado in (("maria da", ["abrir_2026-7"]), ("ANA.SOUZA@", ["abrir_2026-7"]),
+                                    ("bruno@empresa", ["abrir_2026-8"]), ("2026-", ["abrir_2026-7", "abrir_2026-8"])):
+                at = self.app()
+                at.session_state.tela = "banco"
+                at.run()
+                at.text_input(key="banco_termo").set_value(termo).run()
+                self.clicar(at, "banco_buscar")
+                abertos = sorted(b.key for b in at.button if b.key.startswith("abrir_"))
+                self.assertEqual(abertos, esperado, termo)
+
+    def test_email_do_analista_vai_para_o_caso_o_dossie_e_o_indice_nos_dois_modos(self):
+        import dossie_html
+        with mock.patch.dict(os.environ, {"SENTINELA_ANALISTA_EMAIL": "Ana.Souza@Empresa.com"}):
+            for i in range(5):
+                at = self.app()
+                self.ir_para_formulario(at, i)
+                if i == 1:
+                    self.preencher(at, f_empresa="Padaria Estrela Ltda", f_emp_fat="R$80.000,00")
+                else:
+                    self.preencher(at, f_nome="Pedro Henrique Lima", f_idade="30", f_renda="R$2.000,00")
+                if i == 4:
+                    self.preencher(at, f_rep_nome="Ana Lima", f_rep_renda="R$3.000,00")
+                self.preencher_bloco3(at)
+                self.clicar(at, "gerar_dossie")
+                n = at.session_state.gerado_numero
+                caso = self.store.carregar_caso(n)
+                self.assertEqual(caso.analista_email, "ana.souza@empresa.com")
+                self.assertIn("ana.souza@empresa.com", dossie_html.secao_alerta(caso))
+                self.assertIn(n, [x["numero_caso"] for x in self.store.buscar_por_numero("ana.souza")])
+        d = {"kyc": {}, "movimentacoes": {"periodo": "01/04/2026 até 30/06/2026", "totalCredito": "R$1.000,00"}}
+        with mock.patch.dict(os.environ, {"SENTINELA_ANALISTA_EMAIL": "bruno@empresa.com"}), \
+                mock.patch("ia.extrair_dados_do_texto", return_value=d):
+            at = self.app()
+            self.clicar(at, "home_novo"); self.clicar(at, "tipo_3"); self.clicar(at, "modo_auto")
+            at.text_input(key="ia_fator").set_value("Transfer In")
+            at.text_area(key="ia_sentenca").set_value("Alerta.")
+            at.text_area(key="ia_kyc").set_value("Movimentou R$1.000,00. Preencha apenas o que eu informei.")
+            at.run()
+            self.clicar(at, "ia_preencher"); self.confirmar(at)
+            self.assertEqual(at.session_state.tela, "formulario", at.session_state.ia_erro)
+            self.clicar(at, "gerar_dossie")
+            self.assertEqual(self.store.carregar_caso(at.session_state.gerado_numero).analista_email, "bruno@empresa.com")
 
     def test_banco_completo_cai_para_os_arquivos_se_a_base_falhar(self):
         fake = self._fake()

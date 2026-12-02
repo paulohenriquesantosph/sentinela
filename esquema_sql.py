@@ -96,6 +96,7 @@ COMENTARIOS_CASOS: Dict[str, str] = {
     "comp_evasao": "timeline bancária: Rápida Evasão, Sem Rápida Evasão, Só Créditos ou Só Débitos",
     "comp_evasao_cripto": "timeline de criptomoedas (só casos Cripto): mesmos modos da timeline bancária",
     "outras_info": "Outras Informações Relevantes do KYC, uma por linha",
+    "analista_email": "e-mail do analista que registrou o caso no Sentinela (login do Databricks)",
 }
 
 # Listas/dicionários do Caso -> tabela onde são gravados (ou NAO_GRAVADOS_LISTAS).

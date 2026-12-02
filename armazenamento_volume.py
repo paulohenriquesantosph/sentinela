@@ -32,7 +32,7 @@ import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from core import ArmazenamentoLocal, Caso, numero_caso_valido, sequencia_do_numero, ano_do_caso
+from core import ArmazenamentoLocal, Caso, caso_combina_com_busca, numero_caso_valido, sequencia_do_numero, ano_do_caso
 
 ENV_VOLUME = "SENTINELA_VOLUME_DOSSIES"
 ENV_PERFIL = "SENTINELA_SQL_PERFIL"  # o mesmo perfil de CLI usado na gravação SQL (só fora do Databricks Apps)
@@ -173,7 +173,7 @@ class ArmazenamentoVolume:
         termo = (termo or "").strip().lower()
         if not termo:
             return []
-        return [i for i in self.listar_indice() if termo in str(i.get("numero_caso", "")).lower()]
+        return [i for i in self.listar_indice() if caso_combina_com_busca(i, termo)]
 
 
 def _cliente(perfil: Optional[str]) -> Any:

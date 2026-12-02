@@ -118,6 +118,15 @@ def numero_caso_valido(numero: str) -> bool:
 TEXTO_SEM_HISTORICO_AML = "Não há Histórico de AML"
 
 
+def caso_combina_com_busca(item: Dict[str, Any], termo: str) -> bool:
+    """Busca no Banco de Dossiês: o trecho digitado vale para o número do caso, o nome do cliente ou o e-mail do
+    analista que registrou o caso (maiúsculas e minúsculas não importam)."""
+    trecho = (termo or "").strip().lower()
+    if not trecho:
+        return False
+    return any(trecho in str(item.get(k) or "").lower() for k in ("numero_caso", "nome_cliente", "analista_email"))
+
+
 def ultimo_reporte_ou_sem_historico(caso: Any) -> str:
     """Data do último reporte; sem preenchimento, o dossiê (tela e PDF) diz que não há Histórico de AML."""
     return (getattr(caso, "comp_data_ultimo_reporte", "") or "").strip() or TEXTO_SEM_HISTORICO_AML
@@ -385,6 +394,7 @@ class Caso:
     comp_mudanca_comportamento: str = ""
     comp_data_abertura_ultimo_reporte: str = ""  # DATA DE ABERTURA DA CONTA (nome antigo mantido p/ os dossiês já salvos)
     comp_data_ultimo_reporte: str = ""           # opcional; vazio = "Não há Histórico de AML"
+    analista_email: str = ""                     # e-mail de quem registrou o caso no Sentinela (login do Databricks)
     # Séries diárias do gráfico (guardadas para o gráfico não mudar a cada abertura)
     timeline_inicio: str = ""         # DD/MM/AAAA do primeiro dia
     timeline_creditos: List[float] = field(default_factory=list)
@@ -985,6 +995,7 @@ class ArmazenamentoLocal:
         return {
             "numero_caso": caso.numero_caso,
             "nome_cliente": caso.nome_display() or "",
+            "analista_email": caso.analista_email or "",
             "tipo_caso": caso.tipo_caso,
             "diligencia": caso.diligencia or "Pendente",
             "criado_em": caso.criado_em,
@@ -1066,4 +1077,4 @@ class ArmazenamentoLocal:
         termo = (termo or "").strip().lower()
         if not termo:
             return []
-        return [i for i in self._ler_indice() if termo in str(i.get("numero_caso", "")).lower()]
+        return [i for i in self._ler_indice() if caso_combina_com_busca(i, termo)]

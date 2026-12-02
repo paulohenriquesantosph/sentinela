@@ -346,9 +346,10 @@ def carregar_se_configurado(numero_caso: str) -> Tuple[str, Optional[core.Caso],
 def listar_casos_da_base(consultar: Consultor, catalogo: str = esquema_sql.CATALOGO,
                          schema: str = esquema_sql.SCHEMA) -> List[Dict[str, Any]]:
     """Casos gravados na base, do mais recente para o mais antigo (mesmas chaves do índice do Banco de Dossiês)."""
-    linhas = consultar(f"SELECT numero_caso, nome_cliente, tipo_caso, criado_em FROM {catalogo}.{schema}.casos "
-                       "ORDER BY criado_em DESC, numero_caso DESC", [])
-    return [{"numero_caso": l[0], "nome_cliente": l[1] or "", "tipo_caso": l[2] or "", "criado_em": l[3] or ""}
+    linhas = consultar(f"SELECT numero_caso, nome_cliente, tipo_caso, criado_em, analista_email "
+                       f"FROM {catalogo}.{schema}.casos ORDER BY criado_em DESC, numero_caso DESC", [])
+    return [{"numero_caso": l[0], "nome_cliente": l[1] or "", "tipo_caso": l[2] or "", "criado_em": l[3] or "",
+             "analista_email": (l[4] if len(l) > 4 else "") or ""}
             for l in linhas if l and l[0]]
 
 

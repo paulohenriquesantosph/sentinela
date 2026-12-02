@@ -22,6 +22,7 @@ import copy
 import hashlib
 import html
 import json
+import os
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -43,7 +44,7 @@ from core import (
     agora_iso, formatar_data_br, formatar_brl,
     TIPOS_CASO, TIPO_PJ, TIPO_UNDER18, TIPO_CRIPTO, TIPO_NUINVEST, TIPOS_REGIAO_RISCO_1, TIPOS_PEP, TIPOS_CONTRAPARTE,
     TIPOS_OUTRAS_MOV, OPCOES_EVASAO, OPCOES_EVASAO_CRIPTO, gerar_series_timeline_cripto, pilula_cripto, lados_da_timeline,
-    SO_CREDITOS, SO_DEBITOS,
+    SO_CREDITOS, SO_DEBITOS, caso_combina_com_busca,
 )
 from opcoes import (
     DILIGENCIAS, RAZOES_CLEAR, RAZOES_CANCELAMENTO, JURISPRUDENCIA_NUPAGAMENTOS,
@@ -279,6 +280,17 @@ def _txt(chave: str, padrao: str = "") -> str:
     return (v if isinstance(v, str) else padrao).strip()
 
 
+def email_do_analista() -> str:
+    """E-mail de quem está usando o Sentinela. No Databricks Apps vem no cabeçalho X-Forwarded-Email (login do
+    usuário); fora dele, usa SENTINELA_ANALISTA_EMAIL (testes locais); sem nenhum dos dois, fica em branco."""
+    try:
+        cab = st.context.headers
+        email = cab.get("X-Forwarded-Email") or cab.get("X-Forwarded-Preferred-Username") or ""
+    except Exception:  # noqa: BLE001 - sem contexto de requisição (testes, execução local)
+        email = ""
+    return (email or os.environ.get("SENTINELA_ANALISTA_EMAIL", "")).strip().lower()
+
+
 def montar_caso_do_formulario(tipo_caso: str) -> Caso:
     """Lê todos os campos do formulário e devolve o Caso (sem número definitivo)."""
     caso = Caso(numero_caso="tmp", tipo_caso=tipo_caso)
@@ -395,6 +407,8 @@ def tela_escolher_tipo() -> None:
     with estilo.variante("opcoes"):
         for i, tipo in enumerate(TIPOS_CASO):
             st.button(tipo, key=f"tipo_{i}", type="secondary", on_click=_escolher_tipo, args=(tipo,))
+        # NuPay ainda não existe como tipo de caso: o botão fica só para registro, sem clique e fora de TIPOS_CASO
+        st.button("NuPay (em construção)", key="tipo_nupay", type="secondary", disabled=True)
     botao_link("← Voltar", key="tipo_voltar", on_click=ir_para, args=("home",))
 
 
@@ -782,6 +796,7 @@ def _gerar_dossie(tipo_caso: str) -> None:
         return
     ss.erros_form = []
     caso.numero_caso = store.reservar_numero_caso()
+    caso.analista_email = email_do_analista()  # vale para o manual e para o automático: os dois passam por aqui
     sig = (caso.mov_periodo, parse_valor_br(caso.mov_total_credito), parse_valor_br(caso.mov_total_debito),
            caso.comp_evasao)
     tl = ss.timeline
@@ -1498,7 +1513,8 @@ def tela_banco() -> None:
         st.warning(AVISO_ARMAZENAMENTO)
     c1, c2 = st.columns([4, 1.1], vertical_alignment="bottom")
     with c1:
-        campo("Consultar por número do caso", "banco_termo", ph="Ex: 2026-3E1DFA", on_change=_buscar)
+        campo("Consultar por número do caso, nome do cliente ou e-mail do analista", "banco_termo",
+              ph="Ex: 2026-3, Maria Souza ou nome.sobrenome@empresa.com", on_change=_buscar)
     with c2:
         st.button("Buscar", key="banco_buscar", type="primary", on_click=_buscar)
     with estilo.variante("larga"):
@@ -1506,16 +1522,15 @@ def tela_banco() -> None:
 
     termo = (ss.get("banco_termo") or "").strip()
     if ss.banco_modo == "busca" and termo:
-        trecho = termo.lower()
-        resultados = [i for i in _casos_salvos() if trecho in str(i.get("numero_caso", "")).lower()]
+        resultados = [i for i in _casos_salvos() if caso_combina_com_busca(i, termo)]
         if resultados:
             _lista_de_casos(resultados, "banco")
         else:
-            estilo.vazio(f'Nenhum caso encontrado com o número "{termo}". Verifique o número digitado ou use '
-                         '"Banco de Dossiês - Completo".')
+            estilo.vazio(f'Nenhum caso encontrado com o número, nome do cliente ou e-mail do analista "{termo}". '
+                         'Verifique o que foi digitado ou use "Banco de Dossiês - Completo".')
     else:
-        estilo.vazio('Digite o número do caso acima e clique em "Buscar", ou abra o "Banco de Dossiês - Completo" '
-                     'para ver todos os dossiês salvos.')
+        estilo.vazio('Digite o número do caso, o nome do cliente ou o e-mail do analista acima e clique em "Buscar", '
+                     'ou abra o "Banco de Dossiês - Completo" para ver todos os dossiês salvos.')
     botao_voltar = st.button("← Voltar", key="banco_voltar", type="secondary", on_click=ir_para, args=("home",))
 
 

@@ -99,6 +99,7 @@ def secao_alerta(caso: Caso) -> str:
         ("Número do caso (gerado automaticamente)", caso.numero_caso),
         ("Fator gerador/alerta", caso.fator_gerador),
         ("Data do alerta", caso.data_alerta),
+        ("Analista que registrou o caso", caso.analista_email),
     )
     if (caso.sentenca or "").strip():
         corpo += _sub("Descrição da Sentença") + _texto(caso.sentenca)
