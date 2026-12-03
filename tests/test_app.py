@@ -798,6 +798,49 @@ class TestGravacaoNaBase(BaseApp):
                 else:
                     self.assertIn("Quantidade de reportes anteriores", at.session_state.ia_erro)
 
+    def test_metrica_de_tempo_e_modo_so_no_banco_nunca_no_dossie(self):
+        import dossie_html
+        import esquema_sql
+        d = {"kyc": {}, "movimentacoes": {"periodo": "01/04/2026 até 30/06/2026", "totalCredito": "R$1.000,00"}}
+        with mock.patch("ia.extrair_dados_do_texto", return_value=d):
+            # manual: o relógio é lido ao escolher o modo e ao gerar
+            at = self.app()
+            self.ir_para_formulario(at, 0)
+            self.preencher(at, f_nome="Pedro Henrique Lima", f_idade="30", f_renda="R$2.000,00")
+            self.preencher_bloco3(at)
+            self.clicar(at, "gerar_dossie")
+            n = at.session_state.gerado_numero
+            caso = self.store.carregar_caso(n)
+            self.assertEqual(caso.modo_preenchimento, "Manual")
+            self.assertTrue(caso.tempo_preenchimento_seg.isdigit(), caso.tempo_preenchimento_seg)
+            self.assertNotIn("preenchimento", dossie_html.secao_alerta(caso).lower())
+            html = _html(at)
+            self.assertNotIn("Tempo de preenchimento", html)
+            self.assertNotIn("tempo_preenchimento", html)
+        # automático
+        at = self.app()
+        self.clicar(at, "home_novo"); self.clicar(at, "tipo_0"); self.clicar(at, "modo_auto")
+        self.assertEqual(at.session_state["_modo_caso"], "Automático")
+        self.assertTrue(at.session_state["_inicio_caso"])
+        with mock.patch("ia.extrair_dados_do_texto", return_value=d):
+            at.text_input(key="ia_fator").set_value("Transfer In")
+            at.text_area(key="ia_sentenca").set_value("Alerta.")
+            at.text_area(key="ia_kyc").set_value("Movimentou R$1.000,00. Preencha apenas o que eu informei.")
+            at.run()
+            self.clicar(at, "ia_preencher"); self.confirmar(at)
+            self.clicar(at, "gerar_dossie")
+        caso = self.store.carregar_caso(at.session_state.gerado_numero)
+        self.assertEqual(caso.modo_preenchimento, "Automático")
+        self.assertTrue(caso.tempo_preenchimento_seg.isdigit())
+        self.assertIsNone(at.session_state["_inicio_caso"])  # zera ao gerar: o próximo caso conta de novo
+        # banco: vira INT em `casos` e fica fora das views por tipo
+        linha = gravacao_sql.linhas_do_caso(caso)["casos"][0]
+        self.assertEqual(linha["modo_preenchimento"], "Automático")
+        self.assertIsInstance(linha["tempo_preenchimento_seg"], int)
+        for v, (_t, grupo) in esquema_sql.VIEWS.items():
+            self.assertNotIn("tempo_preenchimento_seg", esquema_sql.colunas_da_view(grupo))
+            self.assertNotIn("modo_preenchimento", esquema_sql.colunas_da_view(grupo))
+
     def test_banco_completo_cai_para_os_arquivos_se_a_base_falhar(self):
         fake = self._fake()
         with mock.patch.dict(os.environ, {"SENTINELA_SQL_WAREHOUSE_ID": "wh1"}), \

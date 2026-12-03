@@ -60,7 +60,7 @@ NAO_GRAVADOS_LISTAS = {
 
 # Campos do Caso guardados como TIMESTAMP (no Caso são textos ISO; "" vira NULL ao gravar).
 CAMPOS_TIMESTAMP = {"criado_em", "atualizado_em"}
-CAMPOS_INT = {"schema_version"}
+CAMPOS_INT = {"schema_version", "tempo_preenchimento_seg"}
 
 
 @dataclass
@@ -97,6 +97,8 @@ COMENTARIOS_CASOS: Dict[str, str] = {
     "comp_evasao_cripto": "timeline de criptomoedas (só casos Cripto): mesmos modos da timeline bancária",
     "outras_info": "Outras Informações Relevantes do KYC, uma por linha",
     "comp_qtd_reportes_anteriores": "quantidade de reportes anteriores (opcional, só número, de 0 em diante)",
+    "modo_preenchimento": "métrica interna: Automático ou Manual (como o analista preencheu o caso)",
+    "tempo_preenchimento_seg": "métrica interna: segundos entre escolher o modo de preenchimento e gerar o dossiê",
     "analista_email": "e-mail do analista que registrou o caso no Sentinela (login do Databricks)",
 }
 
@@ -148,7 +150,8 @@ GRUPO_PJ = ["nome_empresa", "data_abertura", "ramo_atividade", "porte", "faturam
             "faturamento_presumido_valor", "endereco", "presenca_online", "fachada_empresa"]
 GRUPO_UNDER18 = ["rep_nome", "rep_renda_presumida", "rep_reg_prof", "rep_reg_soc", "rep_hist_pld", "rep_hist_fraude"]
 GRUPO_CRIPTO = ["comp_evasao_cripto", "timeline_cripto_inicio", "montante_cripto_valor"]
-COLUNAS_TECNICAS = ["caso_json", "schema_version"]  # ficam só em `casos`
+# ficam só em `casos` (fora das views por tipo); as duas últimas são a métrica interna de tempo de preenchimento
+COLUNAS_TECNICAS = ["caso_json", "schema_version", "modo_preenchimento", "tempo_preenchimento_seg"]
 
 VIEWS: Dict[str, Tuple[str, List[str]]] = {
     "casos_pf": (core.TIPOS_CASO[0], GRUPO_PF),

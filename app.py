@@ -23,6 +23,7 @@ import hashlib
 import html
 import json
 import os
+import time
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -82,6 +83,8 @@ DEFAULTS: Dict[str, Any] = {
     "ia_pendente": None,
     "ia_confirmar": None,
     "origem_ia": False,
+    "_modo_caso": "",       # "Automático" ou "Manual" (métrica interna de tempo de preenchimento)
+    "_inicio_caso": None,   # time.time() de quando o analista escolheu o modo
     "sql_pendente": None,
     "sql_resultado": None,
     "sql_limpar": False,
@@ -104,6 +107,13 @@ _PREFIXOS_FORM = ("f_", "L_", "r_")
 
 def ir_para(tela: str) -> None:
     ss.tela = tela
+
+
+def iniciar_preenchimento(modo: str, tela: str) -> None:
+    """Escolha do modo de preenchimento: começa a contar o tempo até o dossiê ser gerado (métrica interna)."""
+    ss._modo_caso = modo
+    ss._inicio_caso = time.time()
+    ir_para(tela)
 
 
 def _chaves_form() -> List[str]:
@@ -420,9 +430,9 @@ def tela_modo_preenchimento() -> None:
                          descricao_normal="Como você quer preencher este caso?")
     with estilo.variante("opcoes"):
         st.button("Preencher com instruções (automático)", key="modo_auto", type="primary",
-                  on_click=ir_para, args=("preenchimento_ia",))
+                  on_click=iniciar_preenchimento, args=("Automático", "preenchimento_ia"))
         st.button("Preencher manualmente", key="modo_manual", type="secondary",
-                  on_click=ir_para, args=("formulario",))
+                  on_click=iniciar_preenchimento, args=("Manual", "formulario"))
     botao_link("← Voltar", key="modo_voltar", on_click=ir_para, args=("escolher_tipo",))
 
 
@@ -804,6 +814,11 @@ def _gerar_dossie(tipo_caso: str) -> None:
     ss.erros_form = []
     caso.numero_caso = store.reservar_numero_caso()
     caso.analista_email = email_do_analista()  # vale para o manual e para o automático: os dois passam por aqui
+    # Métrica interna (só no banco): modo e tempo desde a escolha do modo. Sem início conhecido, fica em branco.
+    caso.modo_preenchimento = ss.get("_modo_caso") or ""
+    if ss.get("_inicio_caso"):
+        caso.tempo_preenchimento_seg = str(max(0, int(round(time.time() - ss._inicio_caso))))
+        ss._inicio_caso = None  # o próximo caso começa um novo cronômetro ao escolher o modo
     sig = (caso.mov_periodo, parse_valor_br(caso.mov_total_credito), parse_valor_br(caso.mov_total_debito),
            caso.comp_evasao)
     tl = ss.timeline

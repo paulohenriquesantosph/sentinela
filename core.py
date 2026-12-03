@@ -405,6 +405,9 @@ class Caso:
     comp_data_ultimo_reporte: str = ""           # opcional; vazio = "Não há Histórico de AML"
     comp_qtd_reportes_anteriores: str = ""       # opcional; só número, de 0 em diante
     analista_email: str = ""                     # e-mail de quem registrou o caso no Sentinela (login do Databricks)
+    # Métrica interna (só no banco, nunca no dossiê, no PDF nem em tela): como e em quanto tempo o caso foi criado.
+    modo_preenchimento: str = ""                 # "Automático" ou "Manual"
+    tempo_preenchimento_seg: str = ""            # segundos, da escolha do modo até gerar o dossiê (vazio = não medido)
     # Séries diárias do gráfico (guardadas para o gráfico não mudar a cada abertura)
     timeline_inicio: str = ""         # DD/MM/AAAA do primeiro dia
     timeline_creditos: List[float] = field(default_factory=list)
