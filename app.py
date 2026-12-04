@@ -666,7 +666,7 @@ def tela_preenchimento_ia() -> None:
                     desabilitado=bloq)
             campo("Mensagens e quantidades", _kr("pxia", rid, "txt"), obrig=True, ph=ia.EXEMPLO_PIX,
                   container=c2, desabilitado=bloq)
-        b1, b2, _ = st.columns([2, 1, 2.4])
+        b1, b2, _ = st.columns([1.7, 1, 1.3])  # a tela do automático é estreita: o Remover não pode quebrar a palavra
         with b1, estilo.variante("sm"):
             st.button("+ Adicionar lado ou mensagens Pix", key="add_pxia", type="secondary", on_click=add_linha,
                       args=("pxia",), disabled=bloq)
