@@ -39,14 +39,12 @@ env:
   # Ao GERAR um dossie, ele tambem e gravado nas tabelas de usr.sentinela_aml
   # (so o dossie: Resolucao e Avaliacao nao sao gravadas). Ative informando o
   # SQL warehouse; sem esta variavel, o app funciona como antes (so arquivos).
-  # Usa o mesmo warehouse do Rizoma, com PAT vindo do segredo do Sentinela.
+  # Usa o mesmo warehouse do Rizoma. Cada analista grava e le como ele mesmo (OBO): o app recebe o token do
+  # usuario no cabecalho X-Forwarded-Access-Token (escopo "sql" ligado no app). Nao ha PAT.
   - name: "SENTINELA_SQL_WAREHOUSE_ID"
     value: "9922922d3546fdd3"
   - name: "DATABRICKS_HOST"
     value: "https://nubank-e2-general.cloud.databricks.com"
-  # PAT do Danilo no scope sentinela_sql; o service principal do app tem READ nele.
-  - name: "SENTINELA_TOKEN_SECRET"
-    value: "sentinela_sql/databricks-token"
   - name: "SENTINELA_SQL_CATALOGO"
     value: "usr"
   - name: "SENTINELA_SQL_SCHEMA"

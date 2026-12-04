@@ -549,6 +549,74 @@ class TestIA(BaseApp):
             self.assertEqual(at.text_input(key="f_nome").value, "Ana Lima")
             self.assertEqual(at.selectbox(key="f_evasao").value, "Só Créditos (Sem Débitos)")
 
+    def _preparar_pix_ia(self, fake):
+        env = {"ANTHROPIC_API_KEY": "x", "ANTHROPIC_BASE_URL": fake.url, "SENTINELA_LLM_FORMATO": "openai",
+               "SENTINELA_LLM_MODELO": "fake"}
+        p = mock.patch.dict(os.environ, env)
+        p.start()
+        self.addCleanup(p.stop)
+        at = self.app()
+        self.clicar(at, "home_novo")
+        self.clicar(at, "tipo_0")
+        self.clicar(at, "modo_auto")
+        at.text_input(key="ia_fator").set_value("Transfer In")
+        at.text_area(key="ia_sentenca").set_value("Alerta.")
+        at.text_area(key="ia_kyc").set_value("Nome: Ana Lima\nIdade: 30 anos")
+        return at
+
+    def _linhas_pix(self, at):
+        ids = at.session_state["L_pxia"]
+        return ids, lambda r, c: at.session_state[f"r_pxia_{r}_{c}"]
+
+    def test_marcador_pix_abre_campos_e_grava_uma_mensagem_por_item(self):
+        fake = FakeLLM()
+        self.addCleanup(fake.fechar)
+        at = self._preparar_pix_ia(fake)
+        self.assertFalse(any(k.startswith("r_pxia_") for k in at.session_state.filtered_state))  # fechado
+        at.checkbox(key="ia_at_pix").set_value(True)
+        at.run()
+        ids, v = self._linhas_pix(at)
+        self.assertEqual(len(ids), 1)  # abre com uma linha (lado + mensagens)
+        at.session_state[f"r_pxia_{ids[0]}_cd"] = "Créditos"
+        at.session_state[f"r_pxia_{ids[0]}_txt"] = "arroz (2), feijão (5)"
+        self.clicar(at, "add_pxia")
+        ids, v = self._linhas_pix(at)
+        self.assertEqual(len(ids), 2)
+        at.session_state[f"r_pxia_{ids[1]}_cd"] = "Débitos"
+        at.session_state[f"r_pxia_{ids[1]}_txt"] = "aluguel (3)"
+        at.run()
+        self.clicar(at, "ia_preencher")
+        self.confirmar(at)
+        self.assertEqual(at.session_state.tela, "formulario", at.session_state.ia_erro)
+        self.assertEqual(at.selectbox(key="f_pix").value, "Sim")
+        ids = at.session_state["L_px"]
+        linhas = [(at.session_state[f"r_px_{r}_cd"], at.session_state[f"r_px_{r}_qtd"],
+                   at.session_state[f"r_px_{r}_msg"]) for r in ids]
+        self.assertEqual(linhas, [("Créditos", "2", "arroz"), ("Créditos", "5", "feijão"), ("Débitos", "3", "aluguel")])
+
+    def test_marcador_pix_sem_quantidade_entre_parenteses_nao_chama_a_ia(self):
+        fake = FakeLLM()
+        self.addCleanup(fake.fechar)
+        at = self._preparar_pix_ia(fake)
+        at.checkbox(key="ia_at_pix").set_value(True)
+        at.run()
+        ids, _ = self._linhas_pix(at)
+        at.session_state[f"r_pxia_{ids[0]}_txt"] = "arroz, feijão, compras"
+        at.run()
+        self.clicar(at, "ia_preencher")
+        self.assertEqual(at.session_state.tela, "preenchimento_ia")
+        self.assertIn("Mensagens Pix, linha 1 (Créditos)", at.session_state.ia_erro)
+        self.assertEqual(len(fake.requisicoes), 0)
+
+    def test_marcador_pix_desligado_nao_exige_nada_e_nao_altera_o_pix(self):
+        fake = FakeLLM()
+        self.addCleanup(fake.fechar)
+        at = self._preparar_pix_ia(fake)
+        self.clicar(at, "ia_preencher")
+        self.confirmar(at)
+        self.assertEqual(at.session_state.tela, "formulario", at.session_state.ia_erro)
+        self.assertEqual(at.session_state["L_px"] if "L_px" in at.session_state else [], [])
+
     def test_erro_da_ia_aparece_na_tela(self):
         fake = FakeLLM()
         self.addCleanup(fake.fechar)

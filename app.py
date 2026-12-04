@@ -186,6 +186,7 @@ LINHA_PADRAO: Dict[str, Dict[str, str]] = {
     "om": {"tipo": "Saques", "info": ""},
     "ar": {"cd": "Créditos", "qtd": "", "valor": ""},
     "px": {"cd": "Créditos", "qtd": "", "msg": ""},
+    "pxia": {"cd": "Créditos", "txt": ""},  # Mensagens Pix do preenchimento automático (marcador)
     "so": {"nome": "", "idade": "", "endereco": "", "renda": "", "patrimonio": "", "regiao": "Não",
            "tipo_regiao": TIPOS_REGIAO_RISCO_1[0], "pep": "Não", "tipo_pep": TIPOS_PEP[0], "desc_pep": "",
            "hpld": "Não", "hpld_d": "", "hfraude": "Não", "hfraude_d": "", "midia": "Não", "midia_d": ""},
@@ -469,6 +470,11 @@ def _atalhos_ligados() -> List[str]:
     return [k for k in ia.ATALHOS_COMPORTAMENTO if ss.get(f"ia_at_{k}")]
 
 
+def _linhas_pix_ia() -> List[tuple]:
+    """Linhas de Mensagens Pix do marcador do automático: (lado, texto "arroz (2), feijão (5)")."""
+    return [(ss.get(_kr("pxia", rid, "cd")) or "Créditos", _txt(_kr("pxia", rid, "txt"))) for rid in _lista("pxia")]
+
+
 def _comp_ia() -> str:
     """Caixa de Comportamentos + marcadores ligados + modo de evasão escolhido."""
     return ia.texto_com_atalhos(_txt("ia_comp"), _atalhos_ligados(), ss.get("ia_evasao") or "")
@@ -511,8 +517,12 @@ def _preencher_com_ia() -> None:
         erros.append("Data do alerta")
     if not _txt("ia_sentenca"):
         erros.append("Sentença")
-    if not (_txt("ia_kyc") or _txt("ia_mov") or _comp_ia()):
+    if not (_txt("ia_kyc") or _txt("ia_mov") or _comp_ia() or ss.get("ia_at_pix")):
         erros.append("pelo menos uma das informações (KYC, Movimentações ou Comportamentos)")
+    pix_campos: List[MensagemPix] = []
+    if ss.get("ia_at_pix"):  # marcador Mensagens Pix: lado e mensagens com quantidade em cada linha
+        pix_campos, erros_pix = ia.itens_pix_dos_campos(_linhas_pix_ia())
+        erros += erros_pix
     mudanca = None
     if ia.menciona_mudanca_comportamento(_texto_ia()):
         mudanca, erros_mc = ia.validar_mudanca(
@@ -542,6 +552,9 @@ def _preencher_com_ia() -> None:
     caso.comp_data_abertura_ultimo_reporte = _txt("ia_mc_conta")
     caso.comp_data_ultimo_reporte = _txt("ia_ultimo_reporte") or caso.comp_data_ultimo_reporte
     caso.comp_qtd_reportes_anteriores = _txt("ia_qtd_reportes") or caso.comp_qtd_reportes_anteriores
+    if pix_campos:  # os campos valem; o que a IA leu do texto livre entra depois, sem repetir
+        caso.pix_itens = ia.mesclar_pix(pix_campos, list(caso.pix_itens) if caso.comp_pix == "Sim" else [])
+        caso.comp_pix = "Sim"
     ia.zerar_sinais_nao_mencionados(caso, _texto_ia())
     ia.zerar_sinais_contrapartes(caso, _texto_ia())
     ia.marcar_sinais_do_texto_kyc(caso, _txt("ia_kyc"))
@@ -639,6 +652,27 @@ def tela_preenchimento_ia() -> None:
     ca, cb = st.columns(2)
     for i, (chave, (rotulo, _)) in enumerate(ia.ATALHOS_COMPORTAMENTO.items()):
         (ca if i % 2 == 0 else cb).checkbox(rotulo, key=f"ia_at_{chave}", disabled=bloq)
+    if ss.get("ia_at_pix"):
+        estilo.dica("<b>Mensagens Pix.</b> Informe o <b>lado</b> (créditos ou débitos) e as mensagens com a "
+                    "<b>quantidade entre parênteses</b>, uma linha por lado: <code>arroz (2), feijão (5)</code>. "
+                    "Cada mensagem vira uma mensagem separada, e o número é a quantidade daquela mensagem. Para "
+                    "créditos e débitos, adicione uma linha para cada lado. Você também pode descrever o Pix na "
+                    "caixa de Comportamentos; o que vier dos campos vale primeiro.")
+        if not _lista("pxia"):
+            add_linha("pxia")
+        for rid in _lista("pxia"):
+            c1, c2 = st.columns([1, 3])
+            escolha("Lado", _kr("pxia", rid, "cd"), ["Créditos", "Débitos"], obrig=True, container=c1,
+                    desabilitado=bloq)
+            campo("Mensagens e quantidades", _kr("pxia", rid, "txt"), obrig=True, ph=ia.EXEMPLO_PIX,
+                  container=c2, desabilitado=bloq)
+        b1, b2, _ = st.columns([2, 1, 2.4])
+        with b1, estilo.variante("sm"):
+            st.button("+ Adicionar lado ou mensagens Pix", key="add_pxia", type="secondary", on_click=add_linha,
+                      args=("pxia",), disabled=bloq)
+        with b2, estilo.variante("sm"):
+            st.button("Remover", key="rem_pxia", type="secondary", on_click=rem_ultima, args=("pxia",),
+                      disabled=bloq or len(_lista("pxia")) < 2)
     escolha("Timeline de transferências (opcional)", "ia_evasao", [""] + list(ia.FRASES_EVASAO), padrao="",
             desabilitado=bloq)
     campo("Informações dos Comportamentos do cliente", "ia_comp", area=True, altura=130, desabilitado=bloq)

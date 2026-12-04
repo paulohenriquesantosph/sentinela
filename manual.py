@@ -242,13 +242,30 @@ SECAO_COMP = """
 <p>Aqui você tem <b>três jeitos</b>, e eles <b>funcionam juntos</b>: marcar os atalhos, escolher a timeline e/ou
 escrever na caixa <b>Informações dos Comportamentos do cliente</b>.</p>
 
-<p><b>1. Marque os atalhos.</b> Logo acima da caixa de Comportamentos tem quatro marcadores. É só clicar no que vale
-para o caso, sem digitar nada:</p>
+<p><b>1. Marque os atalhos.</b> Logo acima da caixa de Comportamentos tem cinco marcadores. É só clicar no que vale
+para o caso (o <b>Mensagens Pix</b> abre campos para você preencher):</p>
 <ul>
 <li><b>Fragmentação:</b> total alto de contrapartes, sem concentração em nenhuma.</li>
 <li><b>Fracionamento:</b> cada contraparte com muitas transações.</li>
 <li><b>Arredondamento diverso:</b> várias transações arredondadas.</li>
 <li><b>Mudança de comportamento:</b> o Sentinela monta a narrativa dos 6 meses.</li>
+<li><b>Mensagens Pix:</b> abre campos para você informar o <b>lado</b> e as <b>mensagens com a quantidade</b> (veja abaixo).</li>
+</ul>
+
+<p><b>Como preencher as Mensagens Pix.</b> Ao marcar <b>Mensagens Pix</b>, aparece uma linha com <b>Lado</b>
+(Créditos ou Débitos) e <b>Mensagens e quantidades</b>. Escreva cada mensagem com a <b>quantidade entre parênteses</b>.
+Cada mensagem vira uma mensagem separada no dossiê, e o número é a quantidade <b>daquela</b> mensagem:</p>
+<table>
+<tr><th>Situação</th><th>O que você preenche</th></tr>
+<tr><td>Só nos <b>créditos</b></td><td>Lado: <b>Créditos</b>. Mensagens: <code>arroz (2), feijão (5), compras (3), pedido (4)</code></td></tr>
+<tr><td>Só nos <b>débitos</b></td><td>Lado: <b>Débitos</b>. Mensagens: <code>aluguel (3), condomínio (1), boleto (2)</code></td></tr>
+<tr><td>Nos <b>dois lados</b></td><td>Duas linhas. Clique em <b>+ Adicionar lado ou mensagens Pix</b>. Linha 1: <b>Créditos</b>, <code>arroz (2), feijão (5)</code>. Linha 2: <b>Débitos</b>, <code>aluguel (3)</code></td></tr>
+</table>
+<ul>
+<li><b>Créditos e débitos nunca vão na mesma linha:</b> escolha o lado e adicione outra linha para o outro lado.</li>
+<li>Toda mensagem precisa da quantidade entre parênteses. Sem isso, o Sentinela avisa e não prossegue.</li>
+<li>Se você também descrever o Pix na caixa de Comportamentos, vale o que está nos campos, e o que mais aparecer no texto é somado, sem repetir a mesma mensagem no mesmo lado. No texto, use o mesmo formato:
+<code>Mensagens Pix nos créditos: arroz (2), feijão (5).</code></li>
 </ul>
 
 <p><b>2. Escolha a Timeline de transações.</b> No campo <b>Timeline de transferências (opcional)</b>, escolha como o
@@ -269,7 +286,7 @@ movimentações.</p>
 <tr><td><code>Alto fracionamento entre as contrapartes.</code></td><td>Cada contraparte descrita com muitas transações (cerca de 30 a 150).</td></tr>
 <tr><td><code>Fragmentação e fracionamento.</code></td><td>Os dois efeitos juntos.</td></tr>
 <tr><td><code>Diversas transações arredondadas em R$ 1.000,00 e R$ 2.000,00.</code></td><td>Várias linhas de Arredondamento, por valor e por lado (créditos e débitos). Com números seus, usa os seus.</td></tr>
-<tr><td><code>Pix com mensagens "pagamento mercadoria" e "ajuda".</code></td><td>Uma linha de Pix por grupo de mensagens, com quantidade e exemplo.</td></tr>
+<tr><td><code>Mensagens Pix nos créditos: arroz (2), feijão (5).</code><br><code>Mensagens Pix nos débitos: aluguel (3).</code></td><td>Uma linha de Pix por mensagem, com quantidade e lado. No formato <code>arroz (2), feijão (5)</code>, cada mensagem tem a sua quantidade.</td></tr>
 <tr><td><code>Rápida evasão dos valores recebidos.</code> / <code>Sem rápida evasão.</code></td><td>Timeline em Rápida Evasão ou Sem Rápida Evasão.</td></tr>
 <tr><td><code>Só créditos, sem débitos.</code> / <code>Só débitos, sem recebimentos.</code></td><td>Timeline de um lado só.</td></tr>
 <tr><td><code>Houve mudança de comportamento.</code></td><td>Aparece o campo <b>valor do mês da mudança</b> (opcional). O Sentinela monta a narrativa: o último dos 6 meses é o mês do alerta e os outros 5 são os anteriores. Sem valor, ele cria um valor elevado, sempre abaixo do total do período. No dossiê e no PDF, o título fica <b>Valores Movimentados por Mês (últimos seis meses)</b>.</td></tr>
@@ -422,7 +439,7 @@ PASSOS_MOV: List[Passo] = [
 ]
 
 PASSOS_COMP: List[Passo] = [
-    ("1. Atalhos de comportamento", "Acima da caixa de Comportamentos ficam os atalhos: Fragmentação, Fracionamento, Arredondamento diverso e Mudança de comportamento.", "c01_atalhos.png"),
+    ("1. Atalhos de comportamento", "Acima da caixa de Comportamentos ficam os atalhos: Fragmentação, Fracionamento, Arredondamento diverso, Mudança de comportamento e Mensagens Pix.", "c01_atalhos.png"),
     ("2. Marque o que vale para o caso", "Clique nos que se aplicam. Não precisa digitar nada.", "c02_atalhos_marcados.png"),
     ("3. Escolha a Timeline de transações", "No campo <b>Timeline de transferências (opcional)</b>, escolha: Rápida Evasão, Sem Rápida Evasão, Só Créditos ou Só Débitos.", "c03_timeline_opcoes.png"),
     ("4. Escreva o que não tem atalho", "Na caixa <b>Informações dos Comportamentos do cliente</b>, escreva o restante, como as mensagens de Pix.", "c04_caixa_comportamentos.png"),

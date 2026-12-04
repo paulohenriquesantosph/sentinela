@@ -223,7 +223,7 @@ class TestSeConfigurado(unittest.TestCase):
         env = {g.ENV_WAREHOUSE: "wh123", g.ENV_CATALOGO: "cat", g.ENV_SCHEMA: "sch", g.ENV_PERFIL: "perfil"}
         with mock.patch.dict(os.environ, env), mock.patch.object(g, "executor_databricks", return_value=ex) as exe:
             self.assertEqual(g.gravar_se_configurado(caso_completo()), ("ok", "cat.sch"))
-            exe.assert_called_once_with("wh123", "perfil")
+            exe.assert_called_once_with("wh123", "perfil", "")
         self.assertIn("INTO cat.sch.casos ", ex.comandos[0][0])
 
     def test_erro_nunca_levanta_excecao(self):

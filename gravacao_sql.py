@@ -13,6 +13,9 @@ Como funciona
   igual a antes e nada é enviado ao Databricks.
 - Outras variáveis (opcionais): `SENTINELA_SQL_CATALOGO` (padrão "usr"), `SENTINELA_SQL_SCHEMA` (padrão
   "sentinela_aml") e `SENTINELA_SQL_PERFIL` (perfil do Databricks CLI, para rodar fora do Databricks Apps).
+- Credencial: no Databricks Apps, cada analista grava e lê como ele mesmo (on-behalf-of, OBO): o app recebe o
+  token do usuário logado no cabeçalho `X-Forwarded-Access-Token` (escopo `sql` ligado no app). Fora do
+  Databricks Apps, usa o perfil do CLI. Não há PAT nem segredo, e nenhum cliente é guardado em cache.
 - Os textos do usuário nunca entram no comando SQL: vão como PARÂMETRO (um JSON com as linhas de cada
   tabela, lido no SQL por `from_json`). Não há SQL montado com texto livre.
 - Um erro na gravação nunca derruba o app: o dossiê continua salvo no Banco de Dossiês (arquivos) e o
@@ -24,7 +27,6 @@ from __future__ import annotations
 
 import concurrent.futures
 import dataclasses
-import functools
 import json
 import os
 import re
@@ -73,7 +75,15 @@ def _inteiro(v: Any) -> Optional[int]:
 
 
 def resumir_erro(erro: Any, limite: int = 160) -> str:
-    """Erro em uma linha curta para mostrar ao analista (a 1ª linha da mensagem, sem espaços repetidos)."""
+    """Erro em uma linha curta para mostrar ao analista (a 1ª linha da mensagem, sem espaços repetidos).
+    Falhas de permissão do OBO viram uma orientação objetiva."""
+    bruto = str(erro).lower()
+    if "not authorized to use this sql endpoint" in bruto:
+        return "você não tem acesso (CAN USE) ao SQL warehouse: peça acesso ao warehouse."
+    if "insufficient_permissions" in bruto or "insufficient permissions" in bruto:
+        return "você não tem permissão no schema da base de casos (falta GRANT em usr.sentinela_aml)."
+    if "invalid access token" in bruto or "401" in bruto or "403" in bruto:
+        return "sessão expirada ou sem autorização: recarregue a página e tente de novo."
     linhas = [l.strip() for l in str(erro).splitlines() if l.strip()]
     texto = re.sub(r"\s+", " ", linhas[0] if linhas else type(erro).__name__)
     return texto if len(texto) <= limite else texto[:limite - 1].rstrip() + "…"
@@ -230,11 +240,12 @@ def gravar_caso(caso: core.Caso, executar: Executor, catalogo: str = esquema_sql
 # Databricks (SDK) e integração com o app
 # ---------------------------------------------------------------------------
 
-def _executar_statement(warehouse_id: str, perfil: Optional[str], sql: str, parametros: List[Dict[str, str]]) -> Any:
+def _executar_statement(warehouse_id: str, perfil: Optional[str], token: str, sql: str,
+                        parametros: List[Dict[str, str]]) -> Any:
     """Roda um comando no SQL warehouse e devolve a resposta; levanta ErroGravacao se não terminar com sucesso."""
     from databricks.sdk.service.sql import (ExecuteStatementRequestOnWaitTimeout, StatementParameterListItem,
                                             StatementState)
-    resp = _cliente_databricks(perfil).statement_execution.execute_statement(
+    resp = _cliente_databricks(perfil, token).statement_execution.execute_statement(
         warehouse_id=warehouse_id, statement=sql, wait_timeout="50s",
         on_wait_timeout=ExecuteStatementRequestOnWaitTimeout.CANCEL,
         parameters=[StatementParameterListItem(name=p["name"], value=p["value"], type=p.get("type", "STRING"))
@@ -246,44 +257,44 @@ def _executar_statement(warehouse_id: str, perfil: Optional[str], sql: str, para
     return resp
 
 
-@functools.lru_cache(maxsize=4)
-def _cliente_databricks(perfil: Optional[str] = None) -> Any:
-    """Cliente do Databricks com o PAT configurado para o app; fora dele, aceita um perfil de CLI.
+def token_do_usuario() -> str:
+    """Token OBO do analista logado (cabeçalho do Databricks Apps), ou "" fora do Databricks Apps.
 
-    Sem a variável do token, lê o PAT do segredo `SENTINELA_TOKEN_SECRET` ("scope/chave") com o service principal
-    do app. Sem token e sem perfil, informa a configuração ausente. Reinicie o processo após trocar o segredo,
-    pois o cliente é mantido em cache.
+    Só funciona na thread da sessão do Streamlit: leia o token ANTES de abrir threads e passe-o adiante.
     """
+    try:
+        import streamlit as st
+        h = st.context.headers or {}
+        return (h.get("X-Forwarded-Access-Token") or h.get("x-forwarded-access-token") or "").strip()
+    except Exception:  # noqa: BLE001 - fora do Streamlit (testes, scripts)
+        return ""
+
+
+def _cliente_databricks(perfil: Optional[str] = None, token: str = "") -> Any:
+    """Cliente do Databricks. Ordem da credencial: token OBO do usuário, depois perfil do CLI (fora do Databricks
+    Apps). Sem nenhum dos dois, informa a causa. Sem cache: o token muda por usuário e por sessão."""
     from databricks.sdk import WorkspaceClient
-    token = os.environ.get("SENTINELA_DATABRICKS_TOKEN", "").strip()
-    origem = os.environ.get("SENTINELA_TOKEN_SECRET", "").strip()  # "scope/chave", lido pelo service principal do app
-    if not token and origem and not perfil:
-        import base64
-        scope, _, chave = origem.partition("/")
-        valor = WorkspaceClient().secrets.get_secret(scope=scope, key=chave).value or ""
-        token = base64.b64decode(valor).decode().strip()
+    token = (token or "").strip()
     if token:
         return WorkspaceClient(host=os.environ["DATABRICKS_HOST"], token=token, auth_type="pat")
     if perfil:
         return WorkspaceClient(profile=perfil)
-    raise RuntimeError("SENTINELA_DATABRICKS_TOKEN não configurado.")
+    raise RuntimeError("sessão sem token do usuário: recarregue a página.")
 
 
-@functools.lru_cache(maxsize=4)
-def executor_databricks(warehouse_id: str, perfil: Optional[str] = None) -> Executor:
-    """Executor que roda os comandos num SQL warehouse pelo Databricks SDK (no Databricks Apps a autenticação
-    é automática; fora dele, use `SENTINELA_SQL_PERFIL` com um perfil do Databricks CLI)."""
+def executor_databricks(warehouse_id: str, perfil: Optional[str] = None, token: str = "") -> Executor:
+    """Executor que roda os comandos num SQL warehouse pelo Databricks SDK, com o token do usuário (OBO) ou, fora
+    do Databricks Apps, com um perfil do CLI (`SENTINELA_SQL_PERFIL`)."""
     def executar(sql: str, parametros: List[Dict[str, str]]) -> None:
-        _executar_statement(warehouse_id, perfil, sql, parametros)
+        _executar_statement(warehouse_id, perfil, token, sql, parametros)
 
     return executar
 
 
-@functools.lru_cache(maxsize=4)
-def consultor_databricks(warehouse_id: str, perfil: Optional[str] = None) -> Consultor:
+def consultor_databricks(warehouse_id: str, perfil: Optional[str] = None, token: str = "") -> Consultor:
     """Como o executor, mas devolve as linhas do resultado (cada valor como texto, ou None)."""
     def consultar(sql: str, parametros: List[Dict[str, str]]) -> List[List[Optional[str]]]:
-        resp = _executar_statement(warehouse_id, perfil, sql, parametros)
+        resp = _executar_statement(warehouse_id, perfil, token, sql, parametros)
         return [list(l) for l in (resp.result.data_array if resp.result and resp.result.data_array else [])]
 
     return consultar
@@ -306,7 +317,8 @@ def gravar_se_configurado(caso: core.Caso, limpar: bool = False) -> Tuple[str, s
         return "desativado", ""
     catalogo, schema = _destino()
     try:
-        executar = executor_databricks(os.environ[ENV_WAREHOUSE].strip(), os.environ.get(ENV_PERFIL) or None)
+        executar = executor_databricks(os.environ[ENV_WAREHOUSE].strip(), os.environ.get(ENV_PERFIL) or None,
+                                      token_do_usuario())
         gravar_caso(caso, executar, catalogo, schema, limpar=limpar)
         return "ok", f"{catalogo}.{schema}"
     except Exception as e:  # noqa: BLE001 - a gravação na base nunca pode derrubar o app
@@ -334,7 +346,8 @@ def carregar_se_configurado(numero_caso: str) -> Tuple[str, Optional[core.Caso],
         return "desativado", None, ""
     catalogo, schema = _destino()
     try:
-        consultar = consultor_databricks(os.environ[ENV_WAREHOUSE].strip(), os.environ.get(ENV_PERFIL) or None)
+        consultar = consultor_databricks(os.environ[ENV_WAREHOUSE].strip(), os.environ.get(ENV_PERFIL) or None,
+                                       token_do_usuario())
         caso = carregar_caso_da_base(numero_caso, consultar, catalogo, schema)
     except Exception as e:  # noqa: BLE001 - a leitura da base nunca pode derrubar o app
         return "erro", None, resumir_erro(e)
@@ -360,7 +373,8 @@ def listar_se_configurado() -> Tuple[str, List[Dict[str, Any]], str]:
         return "desativado", [], ""
     catalogo, schema = _destino()
     try:
-        consultar = consultor_databricks(os.environ[ENV_WAREHOUSE].strip(), os.environ.get(ENV_PERFIL) or None)
+        consultar = consultor_databricks(os.environ[ENV_WAREHOUSE].strip(), os.environ.get(ENV_PERFIL) or None,
+                                       token_do_usuario())
         return "ok", listar_casos_da_base(consultar, catalogo, schema), f"{catalogo}.{schema}"
     except Exception as e:  # noqa: BLE001 - a leitura da base nunca pode derrubar o app
         return "erro", [], resumir_erro(e)

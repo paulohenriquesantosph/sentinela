@@ -143,7 +143,7 @@ REGRAS (siga todas):
 5. Termos vagos como "diversas", "várias" ou "muitas" viram números plausíveis (ex.: "diversas contrapartes" -> "12"), nunca palavras.
 6. Mudança de comportamento: devolva só {"houve": "Sim" ou "Não", "valorAproximado": "R$X,00"} (valor aproximado do pico). Não escreva narrativa.
 7. Datas no formato DD/MM/AAAA. Campos de Sim/Não devem ser exatamente "Sim" ou "Não". Valores monetários no formato R$1.234,56.
-8. Arredondamento: uma linha em arredondamentoItens por valor de referência (R$1.000,00, R$2.000,00, R$5.000,00...), separando Créditos e Débitos. Pix: uma linha em pixItens por grupo de mensagens, com um exemplo da mensagem. Sem menção, deixe "" e [].
+8. Arredondamento: uma linha em arredondamentoItens por valor de referência (R$1.000,00, R$2.000,00, R$5.000,00...), separando Créditos e Débitos. Pix: uma linha em pixItens POR MENSAGEM, separando sempre Créditos e Débitos (nunca um item com os dois lados). Se o texto trouxer o formato "arroz (2), feijão (5)", cada mensagem é um item separado e o número entre parênteses é a quantidade DAQUELA mensagem. Sem números entre parênteses, use um item por grupo de mensagens com a quantidade informada e as mensagens citadas juntas. Sem menção, deixe "" e [].
 9. Cada contraparte traz o mini-KYC (registroSocietario, regiaoRisco, pep, historicoPld, historicoFraude, midiaNegativa): "Sim" ou "Não"; na falta de informação, "Não".
 10. A seção outrasMovimentacoes (saques, boletos, cartões, empréstimos, criptomoedas, investimentos) vem EXCLUSIVAMENTE do bloco "OUTRAS MOVIMENTAÇÕES (NÃO BANCÁRIAS)" da mensagem. O que estiver no bloco "RESUMO DO CASO" não vai para essa seção; se o bloco de outras movimentações estiver vazio, devolva [].
 11. Se não houver período no texto, deixe periodo "". Seja conciso nos campos de texto livre.
@@ -1523,6 +1523,8 @@ ATALHOS_COMPORTAMENTO = {  # chave -> (rótulo do marcador, frase que o Sentinel
     "fracionamento": ("Fracionamento", "Alto fracionamento entre as contrapartes."),
     "arredondamento": ("Arredondamento diverso", "Diversas transações arredondadas."),
     "mudanca": ("Mudança de comportamento", "Houve mudança de comportamento."),
+    # Mensagens Pix: sem frase (os dados vêm dos campos que abrem na tela, não da leitura da IA).
+    "pix": ("Mensagens Pix", ""),
 }
 FRASES_EVASAO = {
     "Rápida Evasão": "Rápida evasão dos valores recebidos.",
@@ -1530,6 +1532,56 @@ FRASES_EVASAO = {
     "Só Créditos (Sem Débitos)": "Só créditos, sem débitos.",
     "Só Débitos (Sem Créditos)": "Só débitos, sem recebimentos.",
 }
+
+
+# ---- Mensagens Pix informadas por marcador (campos da tela) ------------------------------------------------
+_RE_PIX_ITEM = re.compile(r"\s*([^,;()\n]*?[^\s,;()\n])\s*\(\s*(\d+)\s*\)")
+_RE_PIX_SOBRA = re.compile(r"\b(?:e|etc)\b|[\s,;.]", re.I)
+EXEMPLO_PIX = "arroz (2), feijão (5)"
+
+
+def interpretar_mensagens_pix(texto: str) -> Tuple[List[Tuple[str, int]], List[str]]:
+    """Lê "arroz (2), feijão (5)": cada mensagem vira uma mensagem separada e o número entre parênteses é a
+    quantidade daquela mensagem. Devolve (lista de (mensagem, quantidade), erros). Aceita vírgula, ponto e
+    vírgula, quebra de linha e " e " entre as mensagens; "etc." no fim é ignorado."""
+    texto = (texto or "").strip()
+    if not texto:
+        return [], ["informe as mensagens com a quantidade entre parênteses, ex.: " + EXEMPLO_PIX]
+    itens: List[Tuple[str, int]] = []
+    for m in _RE_PIX_ITEM.finditer(texto):
+        msg = re.sub(r"^e\s+", "", m.group(1).strip(), flags=re.I).strip()
+        qtd = int(m.group(2))
+        if not msg:
+            continue
+        if qtd < 1:
+            return [], [f'a quantidade de "{msg}" deve ser 1 ou mais']
+        itens.append((msg, qtd))
+    sobra = _RE_PIX_SOBRA.sub("", _RE_PIX_ITEM.sub(" ", texto))
+    if not itens or sobra:
+        return [], ["escreva cada mensagem com a quantidade entre parênteses, ex.: " + EXEMPLO_PIX
+                    + (f' (não entendi "{sobra[:30]}")' if sobra else "")]
+    return itens, []
+
+
+def itens_pix_dos_campos(linhas: List[Tuple[str, str]]) -> Tuple[List[MensagemPix], List[str]]:
+    """De linhas (lado, texto "arroz (2), feijão (5)") para MensagemPix, uma por mensagem. Créditos e débitos
+    ficam sempre em linhas separadas. Devolve (itens, erros)."""
+    itens: List[MensagemPix] = []
+    erros: List[str] = []
+    for i, (lado, texto) in enumerate(linhas, 1):
+        lado = lado if lado in ("Créditos", "Débitos") else "Créditos"
+        lidos, erros_linha = interpretar_mensagens_pix(texto)
+        erros += [f"Mensagens Pix, linha {i} ({lado}): {e}" for e in erros_linha]
+        itens += [MensagemPix(cred_deb=lado, quantidade=str(q), mensagem=m) for m, q in lidos]
+    return itens, erros
+
+
+def mesclar_pix(dos_campos: List[MensagemPix], da_ia: List[MensagemPix]) -> List[MensagemPix]:
+    """Os itens dos campos vêm primeiro e valem; o que a IA leu do texto livre entra depois, sem repetir a mesma
+    mensagem no mesmo lado."""
+    vistos = {(p.cred_deb, _sem_acento(p.mensagem).strip()) for p in dos_campos}
+    extras = [p for p in da_ia if (p.cred_deb, _sem_acento(p.mensagem).strip()) not in vistos]
+    return list(dos_campos) + extras
 
 
 def texto_com_atalhos(comportamentos: str, atalhos: List[str], evasao: str = "") -> str:

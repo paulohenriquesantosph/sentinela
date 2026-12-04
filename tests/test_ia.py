@@ -17,7 +17,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import ia  # noqa: E402
-from core import Caso, Socio, periodo_padrao  # noqa: E402
+from core import Caso, MensagemPix, Socio, periodo_padrao  # noqa: E402
 
 HOJE = date(2026, 10, 3)
 
@@ -575,6 +575,56 @@ class TestPerguntasKYCSocios(unittest.TestCase):
     def test_regras_pj_no_prompt(self):
         self.assertIn("2 sócios são PEP", ia.SYSTEM_PROMPT_PJ)
         self.assertIn("só \"Sim\" ou \"Não\"", ia.SYSTEM_PROMPT_PJ)
+
+
+class TestMensagensPixPorMarcador(unittest.TestCase):
+    def test_cada_mensagem_vira_uma_com_a_sua_quantidade(self):
+        itens, erros = ia.interpretar_mensagens_pix("arroz (2), feijão (5)")
+        self.assertEqual((itens, erros), ([("arroz", 2), ("feijão", 5)], []))
+
+    def test_aceita_e_ponto_e_virgula_quebra_de_linha_e_etc(self):
+        itens, erros = ia.interpretar_mensagens_pix("arroz (2), feijão (5) e compras (3); pedido (1)\nluz elétrica (4), etc.")
+        self.assertEqual(erros, [])
+        self.assertEqual(itens, [("arroz", 2), ("feijão", 5), ("compras", 3), ("pedido", 1), ("luz elétrica", 4)])
+
+    def test_mensagem_sem_quantidade_e_recusada(self):
+        for texto in ("arroz, feijão, compras", "arroz (2), feijão", "", "   ", "(5)"):
+            itens, erros = ia.interpretar_mensagens_pix(texto)
+            self.assertEqual(itens, [], texto)
+            self.assertTrue(erros and "parênteses" in erros[0], texto)
+
+    def test_quantidade_zero_e_recusada(self):
+        itens, erros = ia.interpretar_mensagens_pix("arroz (0)")
+        self.assertEqual(itens, [])
+        self.assertIn("1 ou mais", erros[0])
+
+    def test_creditos_e_debitos_ficam_em_itens_separados(self):
+        itens, erros = ia.itens_pix_dos_campos([("Créditos", "arroz (2), feijão (5)"), ("Débitos", "aluguel (3)")])
+        self.assertEqual(erros, [])
+        self.assertEqual([(p.cred_deb, p.quantidade, p.mensagem) for p in itens],
+                         [("Créditos", "2", "arroz"), ("Créditos", "5", "feijão"), ("Débitos", "3", "aluguel")])
+
+    def test_erro_aponta_a_linha_e_o_lado(self):
+        _, erros = ia.itens_pix_dos_campos([("Créditos", "arroz (2)"), ("Débitos", "aluguel")])
+        self.assertEqual(len(erros), 1)
+        self.assertIn("linha 2 (Débitos)", erros[0])
+
+    def test_mescla_campos_primeiro_e_sem_repetir_a_mesma_mensagem_no_lado(self):
+        campos = [MensagemPix("Créditos", "2", "Arroz")]
+        da_ia = [MensagemPix("Créditos", "9", "arroz"), MensagemPix("Débitos", "4", "arroz"),
+                 MensagemPix("Créditos", "1", "compras")]
+        out = ia.mesclar_pix(campos, da_ia)
+        self.assertEqual([(p.cred_deb, p.quantidade, p.mensagem) for p in out],
+                         [("Créditos", "2", "Arroz"), ("Débitos", "4", "arroz"), ("Créditos", "1", "compras")])
+
+    def test_marcador_pix_existe_e_nao_acrescenta_frase_ao_texto(self):
+        self.assertEqual(ia.ATALHOS_COMPORTAMENTO["pix"][0], "Mensagens Pix")
+        self.assertEqual(ia.texto_com_atalhos("Texto.", ["pix", "fragmentacao"]), "Texto.\nHouve fragmentação.")
+
+    def test_prompt_pede_uma_linha_por_mensagem_e_separa_os_lados(self):
+        for prompt in (ia.SYSTEM_PROMPT_PF, ia.SYSTEM_PROMPT_PJ):
+            self.assertIn("arroz (2), feijão (5)", prompt)
+            self.assertIn("separando sempre Créditos e Débitos", prompt)
 
 
 class TestFragmentacaoFracionamentoArredondamento(unittest.TestCase):
