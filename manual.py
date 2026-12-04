@@ -268,6 +268,17 @@ Cada mensagem vira uma mensagem separada no dossiê, e o número é a quantidade
 <code>Mensagens Pix nos créditos: arroz (2), feijão (5).</code></li>
 </ul>
 
+<p><b>No preenchimento manual.</b> O marcador e o formato <code>arroz (2), feijão (5)</code> existem só no automático. No
+manual, o Pix é preenchido no <b>Bloco 4 (Thundera AML 360)</b>: em <b>Mensagens Pix</b>, escolha <b>Sim</b> e preencha
+<b>uma linha por mensagem</b>, com <b>Créditos ou débitos</b>, <b>Quantidade</b> e <b>Mensagem Pix</b>. O resultado no
+dossiê é o mesmo:</p>
+<table>
+<tr><th>No automático (uma linha por lado)</th><th>No manual (uma linha por mensagem)</th></tr>
+<tr><td>Créditos: <code>arroz (2), feijão (5)</code><br>Débitos: <code>aluguel (3)</code></td>
+<td>Créditos, 2, <code>arroz</code><br>Créditos, 5, <code>feijão</code><br>Débitos, 3, <code>aluguel</code></td></tr>
+</table>
+<p>Use <b>+ Adicionar quantidade e mensagem Pix</b> para criar cada linha e <b>Remover</b> para apagar a última.</p>
+
 <p><b>2. Escolha a Timeline de transações.</b> No campo <b>Timeline de transferências (opcional)</b>, escolha como o
 dinheiro se comportou. O Sentinela monta o gráfico a partir do período e dos totais de crédito e débito:</p>
 <ul>
@@ -407,13 +418,14 @@ PASSOS_ZERO: List[Passo] = [
     ("Bloco 2: KYC", "Preencha os dados do cliente, o cadastro e os sinais (registro societário, região de risco, PEP, mídia negativa, histórico de PLD e de fraude). Ao marcar \"Sim\" num sinal, aparece o campo do detalhe. Em <b>Outras informações relevantes</b>, escreva uma informação por linha. No caso NuInvest, os dados de KYC de NuInvest vão aqui.", "z03_bloco2.png"),
     ("Bloco 3: Resumo de movimentações", "Informe o período, os totais de crédito e de débito, as contrapartes e as <b>Outras movimentações</b>.", "z04_bloco3.png"),
     ("Bloco 4: Thundera AML 360", "Preencha arredondamento, mensagens Pix, a <b>Timeline de transferências</b> e a mudança de comportamento. Informe a <b>Data de abertura da conta</b> (obrigatória, ★) e, se houver, a <b>Data do último reporte</b> (opcional): sem ela, o dossiê informa \"Não há Histórico de AML\". Abaixo dela, a <b>Quantidade de reportes anteriores</b> (opcional, só número, de 0 em diante).", "z05_bloco4.png"),
+    ("Mensagens Pix (manual)", "Em <b>Mensagens Pix</b>, escolha <b>Sim</b>. Aparece uma linha com <b>Créditos ou débitos</b>, <b>Quantidade</b> e <b>Mensagem Pix</b>. <b>Cada mensagem ocupa uma linha</b>: para <code>arroz (2), feijão (5)</code> nos créditos e <code>aluguel (3)</code> nos débitos, preencha três linhas (Créditos, 2, arroz; Créditos, 5, feijão; Débitos, 3, aluguel). Clique em <b>+ Adicionar quantidade e mensagem Pix</b> para criar outra linha e em <b>Remover</b> para apagar a última. Créditos e débitos ficam sempre em linhas separadas, e todos os campos com ★ são obrigatórios.", "z08_pix_manual.png"),
     ("Timeline de transferências", "Escolha o tipo (por exemplo, Rápida Evasão) e clique em <b>Gerar/atualizar gráfico</b>. O gráfico usa o período e os totais do Bloco 3.", "z06_timeline.png"),
     ("Gerar o dossiê", "Confira os campos com ★ e clique em <b>Gerar dossiê do caso</b>.", "z07_gerar_dossie.png"),
 ]
 
 PASSOS_AUTO: List[Passo] = [
     ("Home", "Clique em <b>Iniciar novo caso</b>.", "a01_home.png"),
-    ("Etapa 1: tipo de caso", "Escolha o tipo: PF, PJ, Cripto, NuInvest ou Under 18.", "a02_tipo.png"),
+    ("Etapa 1: tipo de caso", "Escolha o tipo: PF, PJ, Cripto, NuInvest ou Under 18. O botão <b>NuPay</b> aparece desativado (\"em construção\") e ainda não pode ser usado.", "a02_tipo.png"),
     ("Etapa 2: modo de preenchimento", "Clique em <b>Preencher com instruções (automático)</b>.", "a03_modo.png"),
     ("Alerta e sentença", "Preencha o <b>Nome do alerta</b>, a <b>Data do alerta</b> e a <b>Sentença</b>. O automático nunca altera esses três.", "a04_alerta.png"),
     ("As três caixas", "Conte o caso em <b>Informações do KYC</b>, <b>Movimentações</b> e <b>Comportamentos</b>. Como escrever em cada uma está na seção 6 do menu.", "k01_caixa_kyc.png"),
@@ -440,12 +452,14 @@ PASSOS_MOV: List[Passo] = [
 
 PASSOS_COMP: List[Passo] = [
     ("1. Atalhos de comportamento", "Acima da caixa de Comportamentos ficam os atalhos: Fragmentação, Fracionamento, Arredondamento diverso, Mudança de comportamento e Mensagens Pix.", "c01_atalhos.png"),
-    ("2. Marque o que vale para o caso", "Clique nos que se aplicam. Não precisa digitar nada.", "c02_atalhos_marcados.png"),
-    ("3. Escolha a Timeline de transações", "No campo <b>Timeline de transferências (opcional)</b>, escolha: Rápida Evasão, Sem Rápida Evasão, Só Créditos ou Só Débitos.", "c03_timeline_opcoes.png"),
-    ("4. Escreva o que não tem atalho", "Na caixa <b>Informações dos Comportamentos do cliente</b>, escreva o restante, como as mensagens de Pix.", "c04_caixa_comportamentos.png"),
-    ("5. Mudança de comportamento e datas da conta", "Ao marcar a mudança de comportamento, aparece o campo do valor do mês da mudança (opcional). Os campos da conta aparecem sempre, um embaixo do outro: a <b>data de abertura da conta</b> (obrigatória, antes da data do alerta), a <b>data do último reporte</b> (opcional) e a <b>quantidade de reportes anteriores</b> (opcional, só número, de 0 em diante). No dossiê, o título dos meses fica <b>Valores Movimentados por Mês (últimos seis meses)</b>.", "c05_mudanca_de_comportamento.png"),
-    ("6. Confira o Bloco 4", "Arredondamento, Pix, timeline e mudança de comportamento chegam preenchidos no formulário.", "c06_formulario_thundera.png"),
-    ("7. Gráfico da Timeline de Transações", "A timeline escolhida vira o gráfico de transferências, montado com o período e os totais do Bloco 3.", "c07_grafico_timeline.png"),
+    ("2. Marque o que vale para o caso", "Clique nos que se aplicam. Fragmentação, Fracionamento, Arredondamento diverso e Mudança de comportamento não precisam de mais nada. O <b>Mensagens Pix</b> abre campos para você preencher (próximo passo).", "c02_atalhos_marcados.png"),
+    ("3. Mensagens Pix: lado e mensagens com quantidade", "Ao marcar <b>Mensagens Pix</b>, aparece uma linha com <b>Lado</b> (Créditos ou Débitos) e <b>Mensagens e quantidades</b>. Escreva cada mensagem com a <b>quantidade entre parênteses</b>, por exemplo <code>arroz (2), feijão (5)</code>: cada mensagem vira uma mensagem separada, e o número é a quantidade <b>daquela</b> mensagem. <b>Créditos e débitos não vão na mesma linha</b>: clique em <b>+ Adicionar lado ou mensagens Pix</b> e preencha uma linha para cada lado (na imagem, créditos na primeira linha e débitos na segunda). Toda mensagem precisa da quantidade entre parênteses; sem ela, o Sentinela avisa e não prossegue. Se você só tem um dos lados, deixe uma única linha.", "c08_pix_marcador.png"),
+    ("4. Escolha a Timeline de transações", "No campo <b>Timeline de transferências (opcional)</b>, escolha: Rápida Evasão, Sem Rápida Evasão, Só Créditos ou Só Débitos.", "c03_timeline_opcoes.png"),
+    ("5. Escreva o que não tem atalho", "Na caixa <b>Informações dos Comportamentos do cliente</b>, escreva o restante. O Pix também pode ser descrito aqui, no mesmo formato, por exemplo <code>Mensagens Pix nos créditos: arroz (2), feijão (5).</code>. Se você usar o marcador e a caixa, vale primeiro o que está nos campos, e o que mais aparecer no texto é somado, sem repetir a mesma mensagem no mesmo lado.", "c04_caixa_comportamentos.png"),
+    ("6. Mudança de comportamento e datas da conta", "Ao marcar a mudança de comportamento, aparece o campo do valor do mês da mudança (opcional). Os campos da conta aparecem sempre, um embaixo do outro: a <b>data de abertura da conta</b> (obrigatória, antes da data do alerta), a <b>data do último reporte</b> (opcional) e a <b>quantidade de reportes anteriores</b> (opcional, só número, de 0 em diante). No dossiê, o título dos meses fica <b>Valores Movimentados por Mês (últimos seis meses)</b>.", "c05_mudanca_de_comportamento.png"),
+    ("7. Confira o Bloco 4 (Pix no formulário)", "O Bloco 4 chega preenchido. Na imagem, em <b>Mensagens Pix</b> (<b>Sim</b>), as mensagens do exemplo aparecem <b>uma por linha</b>, cada uma com <b>Créditos ou débitos</b>, <b>Quantidade</b> e <b>Mensagem Pix</b>: <code>Créditos, 2, arroz</code>, <code>Créditos, 5, feijão</code> e <code>Débitos, 3, aluguel</code>. Confira os lados e as quantidades e corrija o que precisar, ou use <b>+ Adicionar quantidade e mensagem Pix</b> e <b>Remover</b>. Arredondamento, timeline e mudança de comportamento também chegam preenchidos.", "c06_formulario_thundera.png"),
+    ("8. Gráfico da Timeline de Transações", "A timeline escolhida vira o gráfico de transferências, montado com o período e os totais do Bloco 3.", "c07_grafico_timeline.png"),
+    ("9. Como o Pix aparece no dossiê", "Depois de gerar o dossiê, a seção <b>Mensagens Pix</b> mostra uma linha por mensagem, com o lado e a quantidade: <b>CRÉDITOS — Quantidade 2 / Mensagem 1: arroz</b>, <b>CRÉDITOS — Quantidade 5 / Mensagem 2: feijão</b> e <b>DÉBITOS — Quantidade 3 / Mensagem 3: aluguel</b>. A numeração das mensagens segue a ordem das linhas, sem reiniciar por lado. Se você marcou \"Não\" em Mensagens Pix, ou não informou nenhuma mensagem, a seção não aparece.", "c09_dossie_pix.png"),
 ]
 
 Parte = Tuple[str, List[Passo]]  # (texto em HTML, passos com prints que vêm depois dele)

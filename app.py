@@ -661,7 +661,7 @@ def tela_preenchimento_ia() -> None:
         if not _lista("pxia"):
             add_linha("pxia")
         for rid in _lista("pxia"):
-            c1, c2 = st.columns([1, 3])
+            c1, c2 = st.columns([1.6, 3])
             escolha("Lado", _kr("pxia", rid, "cd"), ["Créditos", "Débitos"], obrig=True, container=c1,
                     desabilitado=bloq)
             campo("Mensagens e quantidades", _kr("pxia", rid, "txt"), obrig=True, ph=ia.EXEMPLO_PIX,

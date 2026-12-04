@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 
 URL = os.environ.get("DEMO_URL", "http://localhost:8599")
 CENA_ARQ = Path(os.environ["DEMO_CENA_ARQ"])
-SAIDA = Path(__file__).resolve().parents[2] / "tutoriais"
+SAIDA = Path(os.environ.get("DEMO_SAIDA") or Path(__file__).resolve().parents[2] / "tutoriais")
 LARG, ALT = 1000, 900
 OURO = "#c9a76b"
 
@@ -38,7 +38,8 @@ MOV_TXT = [
     "Gastos no cartão de crédito de R$ 12.000,00.",
     "Empréstimo de R$ 20.000,00.",
 ]
-COMP_TXT = ['Pix com mensagens "pagamento mercadoria" e "ajuda".']
+COMP_TXT = ["Valores recebidos de terceiros e enviados logo em seguida a outras contas.",
+            "Mensagens Pix nos créditos: arroz (2), feijão (5)."]
 
 
 def esperar(page, ms=900):
@@ -137,11 +138,30 @@ def fluxo_automatico(p):
     s.snap("m02_periodo_totais_contrapartes", texto(page, "informe também o período"), texto(page, "informe também o período"))
 
     s.snap("c01_atalhos", texto(page, "Atalhos de comportamento"), page.get_by_text("Fragmentação", exact=True))
-    for rotulo in ("Fragmentação", "Arredondamento diverso", "Mudança de comportamento"):
+    for rotulo in ("Fragmentação", "Arredondamento diverso", "Mudança de comportamento", "Mensagens Pix"):
         page.get_by_text(rotulo, exact=True).first.click()
         esperar(page, 800)
     s.snap("c02_atalhos_marcados", page.get_by_text("Fragmentação", exact=True),
-           [page.get_by_text(r, exact=True) for r in ("Fragmentação", "Arredondamento diverso", "Mudança de comportamento")])
+           [page.get_by_text(r, exact=True) for r in ("Fragmentação", "Arredondamento diverso", "Mudança de comportamento",
+                                                      "Mensagens Pix")])
+    # Mensagens Pix: lado e mensagens com a quantidade entre parênteses, uma linha por lado
+    aparece(page, "quantidade entre parênteses", 15000)
+    lados, msgs = page.get_by_label("Lado"), page.get_by_label("Mensagens e quantidades")
+    msgs.nth(0).fill("arroz (2), feijão (5)")
+    msgs.nth(0).press("Tab")
+    esperar(page, 700)
+    clicar(page, "Adicionar lado ou mensagens Pix")
+    lados.nth(1).click()
+    esperar(page, 600)
+    page.get_by_role("option", name="Débitos", exact=True).click()
+    esperar(page, 800)
+    page.get_by_label("Mensagens e quantidades").nth(1).fill("aluguel (3)")
+    page.get_by_label("Mensagens e quantidades").nth(1).press("Tab")
+    esperar(page, 800)
+    s.snap("c08_pix_marcador", texto(page, "quantidade entre parênteses"),
+           [page.get_by_label("Mensagens e quantidades").nth(0), page.get_by_label("Mensagens e quantidades").nth(1)])
+    page.evaluate("document.querySelectorAll('[data-testid=\"stTextInput\"], [data-testid=\"stTextArea\"]')"
+                  ".forEach(e => { e.style.outline = ''; })")  # tira o contorno deste passo antes dos próximos prints
     page.get_by_label("Timeline de transferências (opcional)").click()
     esperar(page, 700)
     s.snap("c03_timeline_opcoes", page.get_by_label("Timeline de transferências (opcional)"))
@@ -175,7 +195,9 @@ def fluxo_automatico(p):
     s.snap("k03_formulario_sinais", page.get_by_label("PEP", exact=False), page.get_by_label("Outras informações relevantes"))
     s.snap("m03_formulario_movimentacoes", texto(page, "Resumo de movimentações"))
     s.snap("m04_formulario_outras_movimentacoes", texto(page, "Outras movimentações"))
-    s.snap("c06_formulario_thundera", texto(page, "Thundera - AML 360"))
+    # Bloco 4 com as mensagens Pix à vista (uma linha por mensagem, com lado e quantidade)
+    s.snap("c06_formulario_thundera", page.get_by_label("Mensagem Pix").nth(1),
+           [page.get_by_label("Mensagem Pix").nth(i) for i in range(3)])
     clicar(page, "Gerar.atualizar gráfico")
     esperar(page, 2500)
     s.snap("c07_grafico_timeline", page.get_by_role("img").last)
@@ -187,6 +209,8 @@ def fluxo_automatico(p):
     clicar(page, "Clique aqui para ver o dossiê")
     aparece(page, "Resolução do Caso", 30000)
     s.snap("a10_dossie_abas", topo=True, destacar=page.get_by_role("tab").first)
+    texto(page, "Mensagens Pix").first.scroll_into_view_if_needed()
+    s.snap("c09_dossie_pix", texto(page, "Mensagens Pix"), texto(page, "Mensagens Pix"))
     page.get_by_role("tab", name=re.compile("Resolução do Caso")).click()
     esperar(page, 900)
     s.snap("a11_resolucao", botao(page, "Salvar informações do caso"),
@@ -219,6 +243,31 @@ def fluxo_manual(p):
     s.snap("z03_bloco2", texto(page, "KYC - Know Your Customer"))
     s.snap("z04_bloco3", texto(page, "Resumo de movimentações"))
     s.snap("z05_bloco4", texto(page, "Thundera - AML 360"))
+    # Mensagens Pix no manual: uma linha por mensagem, com lado, quantidade e a mensagem
+    page.get_by_label("Mensagens Pix").first.click()
+    esperar(page, 600)
+    page.get_by_role("option", name="Sim", exact=True).click()
+    esperar(page, 800)
+    clicar(page, "Adicionar quantidade e mensagem Pix")
+    clicar(page, "Adicionar quantidade e mensagem Pix")
+    clicar(page, "Adicionar quantidade e mensagem Pix")
+    for i, (lado, qtd, msg) in enumerate([("Créditos", "2", "arroz"), ("Créditos", "5", "feijão"),
+                                          ("Débitos", "3", "aluguel")]):
+        if lado == "Débitos":
+            page.get_by_label("Créditos ou débitos").nth(i).click()
+            esperar(page, 500)
+            page.get_by_role("option", name="Débitos", exact=True).click()
+            esperar(page, 600)
+        alvo_msg = page.get_by_label("Mensagem Pix").nth(i)
+        alvo_msg.fill(msg)
+        alvo_msg.press("Tab")
+        esperar(page, 500)
+        alvo_qtd = alvo_msg.locator("xpath=preceding::input[1]")  # o campo Quantidade da mesma linha
+        alvo_qtd.fill(qtd)
+        alvo_qtd.press("Tab")
+        esperar(page, 500)
+    s.snap("z08_pix_manual", page.get_by_label("Mensagem Pix").first,
+           [page.get_by_label("Mensagem Pix").nth(i) for i in range(3)])
     digitar(page, "Período", "01/01/2026 até 30/06/2026")
     digitar(page, "Total de créditos", "R$450.000,00")
     digitar(page, "Total de débitos", "R$430.000,00")
