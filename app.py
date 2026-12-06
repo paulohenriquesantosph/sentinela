@@ -642,9 +642,7 @@ def tela_preenchimento_ia() -> None:
                 "crédito R$ 80.000,00 e débito R$ 75.000,00);<br>"
                 "• <b>uma contraparte por linha</b>, dizendo se é de crédito ou de débito;<br>"
                 "• as <b>outras movimentações</b> (saques, boletos, cartão, empréstimos, criptomoedas, investimentos), "
-                "<b>uma por linha</b>.<br>"
-                "Comportamentos como fragmentação, fracionamento, arredondamento e mudança de comportamento também "
-                "podem ser citados aqui, mas o mais simples é marcá-los nos atalhos logo abaixo.")
+                "<b>uma por linha</b>.")
     estilo.dica("<b>Comportamentos.</b> Marque o que vale para o caso nos atalhos, sem digitar nada. O que não tem "
                 "atalho, escreva na caixa <b>Informações dos Comportamentos</b>. Pode usar os dois: o efeito não é "
                 "dobrado.")
