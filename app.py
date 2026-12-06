@@ -633,22 +633,21 @@ def tela_preenchimento_ia() -> None:
                     "informações cadastrais do cliente, os <b>dados de KYC de NuInvest</b> (perfil de investidor, "
                     "patrimônio e produtos de investimento, origem dos recursos, tempo de relacionamento etc.). "
                     "O que for detalhado de NuInvest vai para <b>Outras Informações Relevantes</b> do KYC, uma por linha.")
-    estilo.dica("Cole ou digite as informações do caso em <b>três campos separados</b>: o Sentinela envia as três "
-                "partes juntas, identificadas, e cada uma preenche só a sua seção do formulário. Preencha pelo "
-                "menos uma.")
+    estilo.dica("Preencha pelo menos um dos três campos: <b>KYC</b>, <b>Movimentações</b> ou <b>Comportamentos</b>. "
+                "Cada um preenche só a sua seção do formulário.")
     campo("Informações do KYC do cliente", "ia_kyc", area=True, altura=130, desabilitado=bloq)
     campo("Informações das Movimentações do cliente", "ia_mov", area=True, altura=170, desabilitado=bloq)
-    estilo.dica("Nas Movimentações, informe também o <b>período</b> das movimentações (ex: de janeiro a junho de 2026) "
-                "e o <b>total movimentado via crédito</b> e o <b>total via débito</b> (ex: crédito R$ 80.000,00 e "
-                "débito R$ 75.000,00).")
-    estilo.dica("Nas Movimentações, <b>escreva uma contraparte por linha (ou parágrafo)</b>, dizendo se é de crédito "
-                "ou de débito. O Sentinela preenche cada contraparte separadamente a partir da sua linha.")
-    estilo.dica("Nas Movimentações, descreva também as movimentações que <b>não</b> sejam transferências bancárias "
-                "comuns (ex: saques, boletos, gastos no cartão, empréstimos, criptomoedas, investimentos). Elas "
-                "alimentam o campo \"Outras Movimentações\" do Resumo de Movimentações. <b>Escreva uma informação por linha</b> "
-                "(uma linha para cada saque, boleto, etc.): no dossiê, cada linha sai separada das outras.")
-    estilo.dica("<b>Atalhos de comportamento:</b> marque o que vale para o caso, sem precisar digitar. Se você "
-                "escrever o mesmo na caixa abaixo, também vale.")
+    estilo.dica("<b>Neste campo, escreva as movimentações:</b><br>"
+                "• o <b>período</b> e os <b>totais</b> de crédito e de débito (ex: de janeiro a junho de 2026; "
+                "crédito R$ 80.000,00 e débito R$ 75.000,00);<br>"
+                "• <b>uma contraparte por linha</b>, dizendo se é de crédito ou de débito;<br>"
+                "• as <b>outras movimentações</b> (saques, boletos, cartão, empréstimos, criptomoedas, investimentos), "
+                "<b>uma por linha</b>.<br>"
+                "Comportamentos como fragmentação, fracionamento, arredondamento e mudança de comportamento também "
+                "podem ser citados aqui, mas o mais simples é marcá-los nos atalhos logo abaixo.")
+    estilo.dica("<b>Comportamentos.</b> Marque o que vale para o caso nos atalhos, sem digitar nada. O que não tem "
+                "atalho, escreva na caixa <b>Informações dos Comportamentos</b>. Pode usar os dois: o efeito não é "
+                "dobrado.")
     ca, cb = st.columns(2)
     for i, (chave, (rotulo, _)) in enumerate(ia.ATALHOS_COMPORTAMENTO.items()):
         (ca if i % 2 == 0 else cb).checkbox(rotulo, key=f"ia_at_{chave}", disabled=bloq)

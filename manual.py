@@ -445,7 +445,7 @@ PASSOS_KYC: List[Passo] = [
 
 PASSOS_MOV: List[Passo] = [
     ("Escreva período, totais, contrapartes e outras movimentações", "Na caixa <b>Informações das Movimentações do cliente</b>, informe o período e os totais, uma contraparte por linha (dizendo se é de crédito ou de débito) e as outras movimentações, uma por linha.", "m01_caixa_movimentacoes.png"),
-    ("Leia as dicas da caixa", "Logo abaixo da caixa, o Sentinela lembra o que informar: período, totais de crédito e de débito, uma contraparte por linha e uma informação por linha nas outras movimentações.", "m02_periodo_totais_contrapartes.png"),
+    ("Leia a dica da caixa", "Logo abaixo da caixa, o Sentinela lembra o que escrever neste campo: o <b>período</b> e os <b>totais</b> de crédito e de débito, <b>uma contraparte por linha</b> (dizendo se é de crédito ou de débito) e as <b>outras movimentações</b>, uma por linha. Comportamentos como fragmentação, fracionamento, arredondamento e mudança de comportamento também podem ser citados aqui, mas o mais simples é marcá-los nos atalhos logo abaixo.", "m02_periodo_totais_contrapartes.png"),
     ("Confira o Bloco 3", "Período, totais e contrapartes aparecem preenchidos. Quem você não citou como PEP, por exemplo, fica com os sinais em \"Não\".", "m03_formulario_movimentacoes.png"),
     ("Outras movimentações", "Cada tipo citado (saques, boletos, cartões, empréstimos, criptomoedas, investimentos) vira uma linha, com o valor que você escreveu.", "m04_formulario_outras_movimentacoes.png"),
 ]

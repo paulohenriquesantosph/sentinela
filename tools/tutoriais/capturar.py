@@ -52,6 +52,8 @@ class Prints:
 
     def destacar(self, alvo):
         """Contorno dourado no elemento principal do passo (alvo: locator ou lista de locators)."""
+        # tira os contornos dos passos anteriores: cada print destaca só o que importa
+        self.page.evaluate("document.querySelectorAll('[style*=\"outline\"]').forEach(e => { e.style.outline = ''; })")
         for a in (alvo if isinstance(alvo, (list, tuple)) else [alvo]):
             a.first.evaluate("e => { if (e.tagName === 'TEXTAREA') { e.style.height = (e.scrollHeight + 8) + 'px';"
                              " e.scrollTop = 0; } }")  # caixa de texto aberta até o fim, para mostrar todas as linhas
@@ -135,9 +137,11 @@ def fluxo_automatico(p):
     s.snap("k01_caixa_kyc", page.get_by_label("Informações do KYC do cliente"))
     digitar(page, "Informações das Movimentações do cliente", "\n".join(MOV_TXT))
     s.snap("m01_caixa_movimentacoes", page.get_by_label("Informações das Movimentações do cliente"))
-    s.snap("m02_periodo_totais_contrapartes", texto(page, "informe também o período"), texto(page, "informe também o período"))
+    dica_mov = page.locator(".sx-hint").filter(has_text="Neste campo, escreva as movimentações")  # a dica inteira
+    s.snap("m02_periodo_totais_contrapartes", dica_mov, dica_mov)
 
-    s.snap("c01_atalhos", texto(page, "Atalhos de comportamento"), page.get_by_text("Fragmentação", exact=True))
+    dica_comp = page.locator(".sx-hint").filter(has_text="Marque o que vale para o caso nos atalhos")
+    s.snap("c01_atalhos", dica_comp, [dica_comp, page.get_by_text("Fragmentação", exact=True)])
     for rotulo in ("Fragmentação", "Arredondamento diverso", "Mudança de comportamento", "Mensagens Pix"):
         page.get_by_text(rotulo, exact=True).first.click()
         esperar(page, 800)

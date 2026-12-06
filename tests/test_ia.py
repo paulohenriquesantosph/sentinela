@@ -627,6 +627,20 @@ class TestMensagensPixPorMarcador(unittest.TestCase):
             self.assertIn("separando sempre Créditos e Débitos", prompt)
 
 
+class TestComportamentosCitadosNasMovimentacoes(unittest.TestCase):
+    """A tela diz que fragmentação, fracionamento, arredondamento e mudança de comportamento também podem ser
+    citados no campo de Movimentações: a detecção lê os três campos, não só o de Comportamentos."""
+
+    def test_detecta_nos_tres_campos(self):
+        blocos = {"kyc": "Nome: Ana", "comportamentos": "",
+                  "movimentacoes": "Houve fragmentação nos créditos. Diversas transações arredondadas. "
+                                   "Alto fracionamento. Houve mudança de comportamento."}
+        m = ia.montar_mensagem_usuario("", blocos=blocos)
+        for linha in ("FRAGMENTAÇÃO: SIM", "FRACIONAMENTO ENTRE CONTRAPARTES: SIM", "ARREDONDAMENTO DIVERSO: SIM"):
+            self.assertIn(linha, m)
+        self.assertTrue(ia.menciona_mudanca_comportamento(ia.texto_dos_blocos(blocos)))
+
+
 class TestFragmentacaoFracionamentoArredondamento(unittest.TestCase):
     def test_detectores(self):
         self.assertTrue(ia.menciona_fragmentacao("Houve fragmentação nos créditos."))
