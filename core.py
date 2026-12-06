@@ -127,17 +127,25 @@ def caso_combina_com_busca(item: Dict[str, Any], termo: str) -> bool:
     return any(trecho in str(item.get(k) or "").lower() for k in ("numero_caso", "nome_cliente", "analista_email"))
 
 
-def qtd_reportes_valida(valor: Any) -> bool:
-    """Quantidade de reportes anteriores: vazio (opcional) ou só dígitos, de 0 em diante."""
+def qtd_reportes_valida(valor: Any, ultimo_reporte: Any = "") -> bool:
+    """Quantidade de reportes anteriores: só existe quando há último reporte e, nesse caso, é obrigatória (número de 1
+    em diante). Sem último reporte o campo nem aparece e o valor é ignorado."""
+    if not str(ultimo_reporte or "").strip():
+        return True
     v = str(valor or "").strip()
-    return not v or v.isdigit()
+    return v.isdigit() and int(v) >= 1
 
 
-ERRO_QTD_REPORTES = "Quantidade de reportes anteriores (apenas número, de 0 em diante)"
+def qtd_reportes_efetiva(valor: Any, ultimo_reporte: Any = "") -> str:
+    """O que vai para o caso: a quantidade só vale se houver último reporte."""
+    return str(valor or "").strip() if str(ultimo_reporte or "").strip() else ""
+
+
+ERRO_QTD_REPORTES = "Quantidade de reportes anteriores (apenas número, de 1 em diante)"
 
 
 def ultimo_reporte_ou_sem_historico(caso: Any) -> str:
-    """Data do último reporte; sem preenchimento, o dossiê (tela e PDF) diz que não há Histórico de AML."""
+    """Data e motivo do último reporte; sem preenchimento, o dossiê (tela e PDF) diz que não há Histórico de AML."""
     return (getattr(caso, "comp_data_ultimo_reporte", "") or "").strip() or TEXTO_SEM_HISTORICO_AML
 
 
@@ -402,8 +410,8 @@ class Caso:
     comp_evasao: str = ""             # Rápida/Sem Rápida Evasão, Só Créditos ou Só Débitos
     comp_mudanca_comportamento: str = ""
     comp_data_abertura_ultimo_reporte: str = ""  # DATA DE ABERTURA DA CONTA (nome antigo mantido p/ os dossiês já salvos)
-    comp_data_ultimo_reporte: str = ""           # opcional; vazio = "Não há Histórico de AML"
-    comp_qtd_reportes_anteriores: str = ""       # opcional; só número, de 0 em diante
+    comp_data_ultimo_reporte: str = ""           # data e motivo do último reporte (opcional); vazio = "Não há Histórico de AML"
+    comp_qtd_reportes_anteriores: str = ""       # só com último reporte; obrigatória nesse caso, número de 1 em diante
     analista_email: str = ""                     # e-mail de quem registrou o caso no Sentinela (login do Databricks)
     # Métrica interna (só no banco, nunca no dossiê, no PDF nem em tela): como e em quanto tempo o caso foi criado.
     modo_preenchimento: str = ""                 # "Automático" ou "Manual"

@@ -290,7 +290,7 @@ def secao_thundera(caso: Caso, grafico_png: Optional[bytes] = None) -> str:
         corpo += '<div class="sx-mudanca">' + "<br/>".join(
             escape(l) for l in c.comp_mudanca_comportamento.splitlines() if l.strip()) + "</div>"
     corpo += _p(("Data de abertura da conta", c.comp_data_abertura_ultimo_reporte),
-                ("Data do último reporte", ultimo_reporte_ou_sem_historico(c)),
+                ("Data e motivo do último reporte", ultimo_reporte_ou_sem_historico(c)),
                 ("Quantidade de reportes anteriores", c.comp_qtd_reportes_anteriores))
     return _cartao("4. Thundera - AML 360", corpo)
 

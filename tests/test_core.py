@@ -413,17 +413,22 @@ class TestDatasDaConta(unittest.TestCase):
 
 
 class TestQtdReportesAnteriores(unittest.TestCase):
-    def test_so_numero_de_zero_em_diante_e_opcional(self):
-        for ok in ("", "0", "3", "12", " 7 "):
-            self.assertTrue(core.qtd_reportes_valida(ok), ok)
-        for ruim in ("-1", "2,5", "abc", "1a", "1.0"):
-            self.assertFalse(core.qtd_reportes_valida(ruim), ruim)
+    def test_so_com_ultimo_reporte_e_de_um_em_diante(self):
+        u = "05/03/2026 - motivo"
+        for ok in ("1", "3", "12", " 7 "):
+            self.assertTrue(core.qtd_reportes_valida(ok, u), ok)
+        for ruim in ("", "0", "-1", "2,5", "abc", "1a", "1.0"):
+            self.assertFalse(core.qtd_reportes_valida(ruim, u), ruim)
+        for qualquer in ("", "0", "abc"):  # sem último reporte o campo não existe e é ignorado
+            self.assertTrue(core.qtd_reportes_valida(qualquer, ""), qualquer)
+        self.assertEqual(core.qtd_reportes_efetiva("3", ""), "")
+        self.assertEqual(core.qtd_reportes_efetiva(" 3 ", u), "3")
 
     def test_aparece_no_dossie_e_no_pdf_so_quando_preenchida(self):
         import dossie_html
         c = caso_joao()
         self.assertNotIn("Quantidade de reportes anteriores", dossie_html.secao_thundera(c))
-        c.comp_qtd_reportes_anteriores = "0"
+        c.comp_qtd_reportes_anteriores = "2"
         self.assertIn("Quantidade de reportes anteriores", dossie_html.secao_thundera(c))
         import pdf_dossie
         self.assertTrue(pdf_dossie.gerar_pdf_dossie(c).startswith(b"%PDF"))

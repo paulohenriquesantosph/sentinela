@@ -382,13 +382,13 @@ class TestResolucaoEAvaliacao(BaseApp):
 
 
 class TestManual(BaseApp):
-    def test_menu_do_manual_tem_as_sete_secoes_e_o_roteiro_da_calibracao(self):
+    def test_menu_do_manual_tem_as_oito_secoes_macros_e_o_roteiro_da_calibracao(self):
         import manual
         at = self.app()
         at.session_state.tela = "manual"
         at.run()
         radio = at.radio(key="manual_secao")
-        self.assertEqual(len(radio.options), 7)
+        self.assertEqual(len(radio.options), 8)
         # o rótulo leva uma barra invertida depois do número (senão o Markdown o transforma em lista)
         self.assertTrue(radio.options[0].replace("\\", "").startswith("1. Sentinela PLD"))
         self.assertTrue(radio.options[-1].endswith("Formato Sugerido de Calibração - Sentinela PLD"))
@@ -396,7 +396,7 @@ class TestManual(BaseApp):
             1: "Sentinela PLD: o que é?", 2: "Validando um Caso Antes de Adicionar ao Sentinela",
             3: "Fluxo de Telas do Sentinela", 4: "Como criar um caso do zero",
             5: "Como criar um caso via instruções automáticas", 6: "Resumo das Movimentações",
-            7: "Formato Sugerido de Calibração - Sentinela PLD"}
+            7: "Sugestões de Macros (comandos automáticos)", 8: "Formato Sugerido de Calibração - Sentinela PLD"}
         for i, (opcao, _) in enumerate(manual.MENU, 1):
             at.radio(key="manual_secao").set_value(opcao).run()
             self.assertFalse(at.exception)
@@ -409,7 +409,13 @@ class TestManual(BaseApp):
                 for trecho in ("Informações do KYC do cliente", "Resumo das Movimentações", "Timeline de transações",
                                "Marque os atalhos", "Rápida Evasão"):
                     self.assertIn(trecho, corpo)
-        corpo = _html(at)  # a seção 6 traz o roteiro da calibração
+            if i == 7:
+                corpo = _html(at)
+                for trecho in ("Comando Detalhado", "Comando Simplista", "Comando Simplista 2", "repasses nos mesmos dias",
+                               "valores bastante fracionados", "Abertura da conta:"):
+                    self.assertIn(trecho, corpo)
+                self.assertNotIn("Boletos", corpo)
+        corpo = _html(at)  # a seção 8 traz o roteiro da calibração
         for trecho in ("5 minutos", "11 minutos", "10 minutos", "Gabarito e Comentários Finais",
                        "sentinela-2093534396923660.aws.databricksapps.com", "divididos em 2 grupos aleatórios",
                        "nada da resolução nem da avaliação fica gravado no banco"):
@@ -461,7 +467,7 @@ class TestIA(BaseApp):
             self.assertIn("Preencha", at.session_state.ia_erro)
             at.text_input(key="ia_fator").set_value("Transfer In")
             at.text_area(key="ia_sentenca").set_value("Alerta por volume incompatível.")
-            at.text_area(key="ia_kyc").set_value("Cliente João, renda R$1.200,00, R$500 mil.")
+            at.text_area(key="ia_kyc").set_value("Cliente João Paulo Carvalho Dias, renda R$1.200,00, R$500 mil.")
             at.text_area(key="ia_mov").set_value("Saques de R$90.000,00 em 38 saques.")
             at.run()
             self.clicar(at, "ia_preencher")
@@ -828,13 +834,22 @@ class TestGravacaoNaBase(BaseApp):
             self.clicar(at, "gerar_dossie")
             self.assertEqual(self.store.carregar_caso(at.session_state.gerado_numero).analista_email, "bruno@empresa.com")
 
-    def test_quantidade_de_reportes_so_numero_no_manual_e_no_automatico(self):
+    def test_quantidade_de_reportes_so_com_ultimo_reporte_de_um_em_diante(self):
         import dossie_html
-        # manual: texto barra; 0 e número passam e aparecem no dossiê; vazio fica de fora
-        for qtd, ok in (("abc", False), ("-1", False), ("0", True), ("4", True), ("", True)):
+        ULT = "05/03/2026 - fracionamento de valores"
+        # manual: o campo da quantidade só aparece com o último reporte preenchido; então é obrigatório (1 em diante)
+        at = self.app()
+        self.ir_para_formulario(at, 0)
+        self.assertEqual([t for t in at.text_input if t.key == "f_qtd_reportes"], [])
+        at.text_input(key="f_ultimo_reporte").set_value(ULT); at.run()
+        self.assertEqual(len([t for t in at.text_input if t.key == "f_qtd_reportes"]), 1)
+        for qtd, ok in (("", False), ("abc", False), ("-1", False), ("0", False), ("4", True)):
             at = self.app()
             self.ir_para_formulario(at, 0)
-            self.preencher(at, f_nome="Pedro Henrique Lima", f_idade="30", f_renda="R$2.000,00", f_qtd_reportes=qtd)
+            self.preencher(at, f_nome="Pedro Henrique Lima", f_idade="30", f_renda="R$2.000,00",
+                           f_ultimo_reporte=ULT)
+            at.run()
+            self.preencher(at, f_qtd_reportes=qtd)
             self.preencher_bloco3(at)
             self.clicar(at, "gerar_dossie")
             n = at.session_state.gerado_numero
@@ -842,18 +857,22 @@ class TestGravacaoNaBase(BaseApp):
             if n:
                 caso = self.store.carregar_caso(n)
                 self.assertEqual(caso.comp_qtd_reportes_anteriores, qtd)
-                self.assertEqual("Quantidade de reportes anteriores" in dossie_html.secao_thundera(caso), qtd != "")
-        # automático: campo sempre na tela, barra texto e leva o número ao formulário e ao dossiê
+                self.assertEqual(caso.comp_data_ultimo_reporte, ULT)
+                self.assertIn("Quantidade de reportes anteriores", dossie_html.secao_thundera(caso))
+        # automático: o campo só aparece com o último reporte; a quantidade vale e passa ao formulário e ao dossiê
         d = {"kyc": {}, "movimentacoes": {"periodo": "01/04/2026 até 30/06/2026", "totalCredito": "R$1.000,00"}}
         with mock.patch("ia.extrair_dados_do_texto", return_value=d):
-            for qtd, ok in (("x", False), ("2", True)):
+            for qtd, ok in (("x", False), ("0", False), ("2", True)):
                 at = self.app()
                 self.clicar(at, "home_novo"); self.clicar(at, "tipo_0"); self.clicar(at, "modo_auto")
                 at.text_input(key="ia_fator").set_value("Transfer In")
                 at.text_area(key="ia_sentenca").set_value("Alerta.")
                 at.text_area(key="ia_kyc").set_value("Movimentou R$1.000,00. Preencha apenas o que eu informei.")
                 at.run()
+                self.assertEqual([t for t in at.text_input if t.key == "ia_qtd_reportes"], [])
                 at.text_input(key="ia_mc_conta").set_value("10/01/2020")
+                at.text_input(key="ia_ultimo_reporte").set_value(ULT)
+                at.run()
                 at.text_input(key="ia_qtd_reportes").set_value(qtd)
                 at.run()
                 at.button(key="ia_preencher").click().run()
@@ -865,6 +884,22 @@ class TestGravacaoNaBase(BaseApp):
                     self.assertEqual(self.store.carregar_caso(at.session_state.gerado_numero).comp_qtd_reportes_anteriores, "2")
                 else:
                     self.assertIn("Quantidade de reportes anteriores", at.session_state.ia_erro)
+
+    def test_abertura_da_conta_escrita_no_kyc_preenche_o_campo_e_nao_vai_para_outras_informacoes(self):
+        d = {"kyc": {"outrasInformacoes": "Conta aberta em 10/01/2020"},
+             "movimentacoes": {"periodo": "01/04/2026 até 30/06/2026", "totalCredito": "R$1.000,00"}}
+        with mock.patch("ia.extrair_dados_do_texto", return_value=d):
+            at = self.app()
+            self.clicar(at, "home_novo"); self.clicar(at, "tipo_0"); self.clicar(at, "modo_auto")
+            at.text_input(key="ia_fator").set_value("Transfer In")
+            at.text_area(key="ia_sentenca").set_value("Alerta.")
+            at.text_area(key="ia_kyc").set_value("Movimentou R$1.000,00.\nAbertura da conta: 10/01/2020")
+            at.run()  # o campo da tela fica em branco: vale a data escrita no KYC
+            at.button(key="ia_preencher").click().run()
+            self.confirmar(at)
+            self.assertEqual(at.session_state.tela, "formulario", at.session_state.ia_erro)
+            self.assertEqual(at.text_input(key="f_data_conta").value, "10/01/2020")
+            self.assertNotIn("Conta aberta", at.session_state.f_outras_info if "f_outras_info" in at.session_state else "")
 
     def test_metrica_de_tempo_e_modo_so_no_banco_nunca_no_dossie(self):
         import dossie_html
@@ -1181,7 +1216,9 @@ class TestIAPerguntasKYC(BaseApp):
             self.assertIn("Caso PJ — dados do sócio", _html(at))  # e com os dados do sócio
             at.text_input(key="ia_fator").set_value("Transfer In")
             at.text_area(key="ia_sentenca").set_value("Alerta.")
-            at.text_area(key="ia_kyc").set_value("Padaria, dois sócios PEP.")
+            at.text_area(key="ia_kyc").set_value(
+                "Padaria Estrela, aberta em 01/02/2020, ramo Padaria, porte ME, faturamento R$80.000,00, Rua A, 10, "
+                "com presença online e fachada. Dois sócios PEP: Maria e outro sem nome.")
             at.run()
             self.clicar(at, "ia_preencher")
             self.assertEqual(at.session_state.tela, "preenchimento_ia")

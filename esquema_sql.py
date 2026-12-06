@@ -96,7 +96,7 @@ COMENTARIOS_CASOS: Dict[str, str] = {
     "comp_evasao": "timeline bancária: Rápida Evasão, Sem Rápida Evasão, Só Créditos ou Só Débitos",
     "comp_evasao_cripto": "timeline de criptomoedas (só casos Cripto): mesmos modos da timeline bancária",
     "outras_info": "Outras Informações Relevantes do KYC, uma por linha",
-    "comp_qtd_reportes_anteriores": "quantidade de reportes anteriores (opcional, só número, de 0 em diante)",
+    "comp_qtd_reportes_anteriores": "quantidade de reportes anteriores (obrigatória quando há último reporte, só número, de 1 em diante)",
     "modo_preenchimento": "métrica interna: Automático ou Manual (como o analista preencheu o caso)",
     "tempo_preenchimento_seg": "métrica interna: segundos entre escolher o modo de preenchimento e gerar o dossiê",
     "analista_email": "e-mail do analista que registrou o caso no Sentinela (login do Databricks)",

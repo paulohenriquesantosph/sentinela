@@ -45,7 +45,7 @@ from core import (
     agora_iso, formatar_data_br, formatar_brl,
     TIPOS_CASO, TIPO_PJ, TIPO_UNDER18, TIPO_CRIPTO, TIPO_NUINVEST, TIPOS_REGIAO_RISCO_1, TIPOS_PEP, TIPOS_CONTRAPARTE,
     TIPOS_OUTRAS_MOV, OPCOES_EVASAO, OPCOES_EVASAO_CRIPTO, gerar_series_timeline_cripto, pilula_cripto, lados_da_timeline,
-    SO_CREDITOS, SO_DEBITOS, caso_combina_com_busca, qtd_reportes_valida, ERRO_QTD_REPORTES,
+    SO_CREDITOS, SO_DEBITOS, caso_combina_com_busca, qtd_reportes_valida, qtd_reportes_efetiva, ERRO_QTD_REPORTES,
 )
 from opcoes import (
     DILIGENCIAS, RAZOES_CLEAR, RAZOES_CANCELAMENTO, JURISPRUDENCIA_NUPAGAMENTOS,
@@ -308,6 +308,8 @@ def montar_caso_do_formulario(tipo_caso: str) -> Caso:
     for chave, attr in CAMPOS:
         valor = ss.get(chave, getattr(caso, attr))
         setattr(caso, attr, valor.strip() if isinstance(valor, str) else valor)
+    caso.comp_qtd_reportes_anteriores = qtd_reportes_efetiva(  # sem último reporte o campo some e não vale
+        caso.comp_qtd_reportes_anteriores, caso.comp_data_ultimo_reporte)
     caso.genero = GENEROS.get(ss.get("f_genero", ""), "") or (inferir_genero(caso.nome_cliente) or "")
     if caso.tipo_regiao_risco != TIPOS_REGIAO_RISCO_1[2]:
         caso.tipo_regiao_risco_2 = ""
@@ -347,6 +349,9 @@ def montar_caso_do_formulario(tipo_caso: str) -> Caso:
 def _init(chave: str, padrao: Any) -> None:
     if chave not in ss:
         ss[chave] = padrao
+
+
+PH_ULTIMO_REPORTE = "Ex: 05/03/2026 - motivo"
 
 
 def campo(rotulo: str, chave: str, padrao: str = "", obrig: bool = False, ph: Optional[str] = None,
@@ -524,14 +529,15 @@ def _preencher_com_ia() -> None:
         pix_campos, erros_pix = ia.itens_pix_dos_campos(_linhas_pix_ia())
         erros += erros_pix
     mudanca = None
+    data_conta = _txt("ia_mc_conta") or ia.data_abertura_conta_do_texto(_texto_ia())  # o texto também vale
     if ia.menciona_mudanca_comportamento(_texto_ia()):
         mudanca, erros_mc = ia.validar_mudanca(
-            _txt("ia_mc_conta"), _txt("ia_data"), _txt("ia_mc_valor"))
+            data_conta, _txt("ia_data"), _txt("ia_mc_valor"))
         erros += erros_mc
-        erros += ia.validar_datas_conta(_txt("ia_mc_conta"), _txt("ia_ultimo_reporte"), _txt("ia_data"),
+        erros += ia.validar_datas_conta(data_conta, _txt("ia_ultimo_reporte"), _txt("ia_data"),
                                         conta_ja_validada=True, qtd_reportes=_txt("ia_qtd_reportes"))
     else:
-        erros += ia.validar_datas_conta(_txt("ia_mc_conta"), _txt("ia_ultimo_reporte"), _txt("ia_data"),
+        erros += ia.validar_datas_conta(data_conta, _txt("ia_ultimo_reporte"), _txt("ia_data"),
                                         qtd_reportes=_txt("ia_qtd_reportes"))
     if erros:
         ss.ia_erro = "Preencha: " + "; ".join(erros) + "."
@@ -549,13 +555,14 @@ def _preencher_com_ia() -> None:
         return
     # as duas datas informadas na tela valem mais que a leitura da IA; sem último reporte, o dossiê diz que não há
     # Histórico de AML
-    caso.comp_data_abertura_ultimo_reporte = _txt("ia_mc_conta")
+    caso.comp_data_abertura_ultimo_reporte = data_conta or caso.comp_data_abertura_ultimo_reporte
     caso.comp_data_ultimo_reporte = _txt("ia_ultimo_reporte") or caso.comp_data_ultimo_reporte
-    caso.comp_qtd_reportes_anteriores = _txt("ia_qtd_reportes") or caso.comp_qtd_reportes_anteriores
+    caso.comp_qtd_reportes_anteriores = qtd_reportes_efetiva(
+        _txt("ia_qtd_reportes") or caso.comp_qtd_reportes_anteriores, caso.comp_data_ultimo_reporte)
     if pix_campos:  # os campos valem; o que a IA leu do texto livre entra depois, sem repetir
         caso.pix_itens = ia.mesclar_pix(pix_campos, list(caso.pix_itens) if caso.comp_pix == "Sim" else [])
         caso.comp_pix = "Sim"
-    ia.zerar_sinais_nao_mencionados(caso, _texto_ia())
+    ia.zerar_sinais_nao_mencionados(caso, _txt("ia_kyc"))  # só a caixa de KYC alimenta o titular
     ia.zerar_sinais_contrapartes(caso, _texto_ia())
     ia.marcar_sinais_do_texto_kyc(caso, _txt("ia_kyc"))
     if ss.get("ia_evasao"):
@@ -680,14 +687,19 @@ def tela_preenchimento_ia() -> None:
                     "total movimentado no período do alerta.")
         campo("Valor do mês da mudança (opcional)", "ia_mc_valor", ph="Ex: R$160.000,00",
               container=st.columns(2)[0], desabilitado=bloq)
-    estilo.dica("<b>Datas da conta e reportes.</b> A <b>data de abertura da conta</b> é obrigatória. A <b>data do "
-                "último reporte</b> é opcional: sem ela, o dossiê informa que <b>não há Histórico de AML</b>. A "
-                "<b>quantidade de reportes anteriores</b> também é opcional: aceita só número, de 0 em diante.")
+    estilo.dica("<b>Datas da conta e reportes.</b> A <b>data de abertura da conta</b> é obrigatória: preencha o campo abaixo "
+                "ou escreva no KYC (ex: <i>Abertura da conta: 10/01/2020</i>); ela nunca vai para Outras informações "
+                "relevantes. O <b>último "
+                "reporte</b> é opcional: escreva a <b>data e o motivo</b> (ex: 05/03/2026 - fracionamento de "
+                "valores); sem ele, o dossiê informa que <b>não há Histórico de AML</b>. Ao preencher, aparece a "
+                "<b>quantidade de reportes anteriores</b>, obrigatória, de 1 em diante.")
     esquerda = st.columns(2)[0]  # um campo embaixo do outro
     with esquerda:
         campo("Data de abertura da conta", "ia_mc_conta", obrig=True, ph="DD/MM/AAAA", desabilitado=bloq)
-        campo("Data do último reporte (opcional)", "ia_ultimo_reporte", ph="DD/MM/AAAA", desabilitado=bloq)
-        campo("Quantidade de reportes anteriores (opcional)", "ia_qtd_reportes", ph="Ex: 2", desabilitado=bloq)
+        campo("Data e Motivo do Último Reporte (Opcional)", "ia_ultimo_reporte", ph=PH_ULTIMO_REPORTE,
+              desabilitado=bloq)
+        if _txt("ia_ultimo_reporte"):  # só aparece com o último reporte preenchido
+            campo("Quantidade de reportes anteriores", "ia_qtd_reportes", obrig=True, ph="Ex: 2", desabilitado=bloq)
     if pend:
         _painel_kyc_pendente(pend["caso"])
     if conf:
@@ -836,7 +848,7 @@ def _gerar_dossie(tipo_caso: str) -> None:
     # Caso vindo do preenchimento automático: o que não foi informado fica em branco e some do dossiê,
     # então a geração não é barrada por campos vazios (no preenchimento manual a validação continua).
     faltando = [] if ss.get("origem_ia") else validar_caso(caso)
-    if not qtd_reportes_valida(caso.comp_qtd_reportes_anteriores):  # vale também para o caso vindo do automático
+    if not qtd_reportes_valida(caso.comp_qtd_reportes_anteriores, caso.comp_data_ultimo_reporte):  # vale também para o caso vindo do automático
         faltando.append(ERRO_QTD_REPORTES)
     if faltando:
         ss.erros_form = faltando
@@ -1104,10 +1116,12 @@ def tela_formulario() -> None:
         campo("Mudança de comportamento", "f_mudanca", area=True, altura=130)
         esquerda = st.columns(2)[0]  # um campo embaixo do outro
         campo("Data de abertura da conta", "f_data_conta", obrig=True, ph="DD/MM/AAAA", container=esquerda)
-        campo("Data do último reporte (opcional)", "f_ultimo_reporte", ph="DD/MM/AAAA", container=esquerda)
-        campo("Quantidade de reportes anteriores (opcional)", "f_qtd_reportes", ph="Ex: 2", container=esquerda)
-        estilo.nota("Sem data do último reporte, o dossiê informa que não há Histórico de AML. A quantidade de "
-                    "reportes anteriores aceita só número, de 0 em diante.")
+        campo("Data e Motivo do Último Reporte (Opcional)", "f_ultimo_reporte", ph=PH_ULTIMO_REPORTE,
+              container=esquerda)
+        if _txt("f_ultimo_reporte"):  # só aparece com o último reporte preenchido
+            campo("Quantidade de reportes anteriores", "f_qtd_reportes", obrig=True, ph="Ex: 2", container=esquerda)
+        estilo.nota("Sem data e motivo do último reporte, o dossiê informa que não há Histórico de AML. Ao "
+                    "preencher, a quantidade de reportes anteriores é obrigatória (número de 1 em diante).")
 
     estilo.nota("Parecer Final do Analista, Alíneas Específicas e Diligência ficam disponíveis para preenchimento "
                 "dentro do dossiê, após a geração — durante a calibração do time.")

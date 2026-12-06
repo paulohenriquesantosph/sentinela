@@ -39,14 +39,14 @@ from typing import Any, Dict, List, Optional, Tuple
 import requests
 
 from core import (
-    separar_informacoes, qtd_reportes_valida, ERRO_QTD_REPORTES,
+    separar_informacoes, qtd_reportes_valida, qtd_reportes_efetiva, ERRO_QTD_REPORTES,
     Caso, ContraparteMovimentacao, OutraMovimentacao, ItemArredondamento,
     MensagemPix, Socio, TIPO_PJ, TIPO_UNDER18, TIPO_CRIPTO, TIPO_NUINVEST, TIPOS_REGIAO_RISCO_1,
     TIPOS_PEP, TIPOS_OUTRAS_MOV, parse_valor_br, formatar_brl,
     normalizar_valor_texto, parse_periodo, periodo_padrao,
     gerar_narrativa_mudanca_comportamento, inferir_genero, montante_cripto,
     CRIPTO_SO_CREDITOS, CRIPTO_SO_DEBITOS,
-    gerar_narrativa_mudanca_mensal, pico_mudanca_sugerido, parse_data_br, somar_meses,
+    gerar_narrativa_mudanca_mensal, pico_mudanca_sugerido, parse_data_br, formatar_data_br, somar_meses,
 )
 
 
@@ -86,8 +86,8 @@ _BLOCO_MOVIMENTACOES = (
     '    "evasao": "Rápida Evasão, Sem Rápida Evasão, Só Créditos (Sem Débitos), Só Débitos (Sem Créditos) ou vazio",\n'
     '    "mudancaComportamento": {"houve": "Sim ou Não", "valorAproximado": "R$X,00"},\n'
     '    "dataAberturaConta": "DD/MM/AAAA",\n'
-    '    "dataUltimoReporte": "DD/MM/AAAA ou vazio",\n'
-    '    "quantidadeReportesAnteriores": "número inteiro (0 ou mais) ou vazio"\n'
+    '    "dataUltimoReporte": "DD/MM/AAAA e motivo, ou vazio",\n'
+    '    "quantidadeReportesAnteriores": "número inteiro (1 ou mais), só se houver último reporte, ou vazio"\n'
     '  },\n'
     '  "outrasMovimentacoes": [{"tipo": "Saques ou Boletos ou Gastos Cartão de Crédito ou Gastos Cartão de Débito '
     'ou Empréstimos ou Criptomoedas ou Investimentos ou Outros", "info": ""}]\n'
@@ -144,12 +144,12 @@ REGRAS (siga todas):
 6. Mudança de comportamento: devolva só {"houve": "Sim" ou "Não", "valorAproximado": "R$X,00"} (valor aproximado do pico). Não escreva narrativa.
 7. Datas no formato DD/MM/AAAA. Campos de Sim/Não devem ser exatamente "Sim" ou "Não". Valores monetários no formato R$1.234,56.
 8. Arredondamento: uma linha em arredondamentoItens por valor de referência (R$1.000,00, R$2.000,00, R$5.000,00...), separando Créditos e Débitos. Pix: uma linha em pixItens POR MENSAGEM, separando sempre Créditos e Débitos (nunca um item com os dois lados). Se o texto trouxer o formato "arroz (2), feijão (5)", cada mensagem é um item separado e o número entre parênteses é a quantidade DAQUELA mensagem. Sem números entre parênteses, use um item por grupo de mensagens com a quantidade informada e as mensagens citadas juntas. Sem menção, deixe "" e [].
-9. Cada contraparte traz o mini-KYC (registroSocietario, regiaoRisco, pep, historicoPld, historicoFraude, midiaNegativa): "Sim" ou "Não"; na falta de informação, "Não".
+9. Cada contraparte traz o mini-KYC (registroSocietario, regiaoRisco, pep, historicoPld, historicoFraude, midiaNegativa): "Sim" ou "Não"; na falta de informação, "Não". No detalhe do histórico de PLD (reporte ao COAF) escreva a data COMPLETA DD/MM/AAAA e o motivo SÓ se o texto trouxer a data; se trouxer apenas o ano ou nenhuma data, copie o que o texto diz e NÃO invente dia nem mês.
 10. A seção outrasMovimentacoes (saques, boletos, cartões, empréstimos, criptomoedas, investimentos) vem EXCLUSIVAMENTE do bloco "OUTRAS MOVIMENTAÇÕES (NÃO BANCÁRIAS)" da mensagem. O que estiver no bloco "RESUMO DO CASO" não vai para essa seção; se o bloco de outras movimentações estiver vazio, devolva [].
 11. Se não houver período no texto, deixe periodo "". Seja conciso nos campos de texto livre.
 12. Com INVENÇÃO AUTORIZADA: SIM e pedido de contrapartes aleatórias, crie nomes, idades, cidades/estados, rendas e cargos plausíveis, OBEDECENDO ao perfil pedido. Ex.: "diversas pessoas físicas sem capacidade financeira elevada" -> rendaPresumida BAIXA e variada em cada contraparte (ex.: R$1.300,00 a R$3.200,00), coerente com o cargo. registroProfissional e registro societário das contrapartes NUNCA são inventados: sem menção no texto, registroProfissional fica "" e registroSocietario "Não". Perfil de empresa (PJ): ramo, porte e faturamento compatíveis com o pedido. Nunca contrarie uma instrução dada.
 13. KYC: registroSocietario = "Sim" só se o texto disser que o cliente tem registro societário; nesse caso preencha registroSocietarioDetalhes (razaoSocial, dataAbertura, situacaoCadastral, ramoAtividade) com o que o texto trouxer. Região de risco: se o texto indicar cidade/estado da região, coloque em cidadeEstado (PF); se o tipo for "Outras Regiões de Risco", descreva a região em descricaoRegiaoRisco. PEP: tipoPep e descricaoPep (cargo e carência). Mídia negativa, histórico de PLD e de fraude: detalhe (link, data e fonte, quando houver) em seus campos "...Detalhe". Nunca invente detalhes que o texto não traz (sem INVENÇÃO AUTORIZADA).
-14. outrasInformacoes: coloque aqui TODA informação adicional de KYC que o texto trouxer e que não tenha campo próprio (compartilhamento de dispositivo, redes sociais, processos, dados específicos de NuInvest/Crypto e outras informações não convencionais), UMA INFORMAÇÃO POR LINHA, separadas por quebra de linha, no formato "Rótulo: valor". Não repita o que já tem campo próprio.
+14. outrasInformacoes: coloque aqui TODA informação adicional de KYC que o texto trouxer e que não tenha campo próprio (compartilhamento de dispositivo, redes sociais, processos, dados específicos de NuInvest/Crypto e outras informações não convencionais), UMA INFORMAÇÃO POR LINHA, separadas por quebra de linha, no formato "Rótulo: valor". Não repita o que já tem campo próprio: PEP, mídia negativa, histórico de PLD (reporte ao COAF), histórico de fraude e último reporte NUNCA vão em outrasInformacoes. A data de abertura da CONTA do cliente tem campo próprio (thundera.dataAberturaConta, DD/MM/AAAA): se o texto a trouxer, em QUALQUER bloco, preencha SÓ esse campo e NUNCA a coloque em outrasInformacoes.
 15. Contrapartes com sinais de KYC (sócia de empresa/registro societário, PEP, mídia negativa, histórico de PLD, histórico de fraude, região de risco): marque "Sim" no item de CADA contraparte envolvida e preencha o campo "...Detalhe" correspondente com o que o texto trouxer. Se o texto indicar MAIS DE UMA contraparte com o sinal (ex.: "3 contrapartes são PEP"), CRIE uma entrada por contraparte na lista (mesmo passando de 5 entradas), cada uma com o sinal marcado, mantendo valores e porcentagens coerentes com o total. Nome, idade, cidade/estado e data de abertura dessas contrapartes seguem a regra 20. Nunca invente os detalhes dos sinais.
 16. FRAGMENTAÇÃO (linha "FRAGMENTAÇÃO: SIM"): fragmentação = ALTO número de contrapartes. Coloque em totalContrapartesCredito e/ou totalContrapartesDebito um número alto (ex.: entre 60 e 200; use o número do texto, se houver) e NÃO indique concentração em nenhuma contraparte: as descritas ficam com porcentagens baixas e DIFERENTES entre si (ex.: 7%, 5%, 3,5%, 2%), NUNCA todas iguais nem todas no teto; nenhuma passa de cerca de 8% e nenhuma prevalece sobre as demais. Vale para os lados citados no texto (crédito, débito ou ambos, se não especificado). Esta regra prevalece sobre a regra 4.
 17. FRACIONAMENTO ENTRE CONTRAPARTES (linha "FRACIONAMENTO ENTRE CONTRAPARTES: SIM"): alto fracionamento = CADA contraparte enviou ou recebeu um ALTO número de transações. Em numTransacoes de TODAS as contrapartes descritas coloque números altos (ex.: entre 30 e 150 cada), em crédito e em débito, com valor médio por transação plausível (valor da contraparte / numTransacoes).
@@ -167,7 +167,7 @@ REGRAS (siga todas):
     - "kyc" (dados do cliente, PEP, região de risco, históricos, sócios, responsável legal, outras informações) vem SÓ do bloco de KYC;
     - "movimentacoes" (período, totais e contrapartes de crédito e débito) e "outrasMovimentacoes" vêm SÓ do bloco de MOVIMENTAÇÕES; para "outrasMovimentacoes" vale a regra 10 com este bloco no lugar de "OUTRAS MOVIMENTAÇÕES (NÃO BANCÁRIAS)": só o que NÃO for transferência bancária comum (saques, boletos, cartões, empréstimos, criptomoedas, investimentos); sem isso, devolva [];
     - No bloco de MOVIMENTAÇÕES, cada linha ou parágrafo que descreve uma pessoa ou empresa é UMA contraparte distinta: crie uma entrada separada para cada uma, com os dados (nome, idade, cidade, registros, sinais de KYC, valor) só daquela linha; nunca misture dados de linhas diferentes numa mesma contraparte. O lado (crédito ou débito) vem da própria linha ou do contexto mais próximo;
-    - "thundera" (arredondamento, pix, evasao, mudancaComportamento, dataAberturaConta, dataUltimoReporte, quantidadeReportesAnteriores) vem SÓ do bloco de COMPORTAMENTOS.
+    - "thundera" (arredondamento, pix, evasao, mudancaComportamento, dataAberturaConta, dataUltimoReporte, quantidadeReportesAnteriores) vem SÓ do bloco de COMPORTAMENTOS, EXCETO dataAberturaConta (data de abertura da CONTA do cliente), que vale também quando vier no KYC ou nas movimentações.
     Bloco vazio ("(vazio)") significa que a seção correspondente não tem informação: deixe "" (ou [] para listas). As linhas de apoio no topo da mensagem (INVENÇÃO AUTORIZADA, FRAGMENTAÇÃO etc.) valem para o caso todo.
 """
 
@@ -396,10 +396,11 @@ def validar_mudanca(data_conta: str, data_alerta: str, valor: str = "") -> Tuple
 
 def validar_datas_conta(data_conta: str, data_ultimo_reporte: str, data_alerta: str,
                         conta_ja_validada: bool = False, qtd_reportes: str = "") -> List[str]:
-    """Data de abertura da conta (obrigatória, anterior ao alerta) e data do último reporte (opcional: se vier,
-    tem de ser uma data válida, a partir da abertura da conta e não depois do alerta)."""
+    """Data de abertura da conta (obrigatória, anterior ao alerta) e data e motivo do último reporte (opcional: se
+    vier, tem de trazer uma data válida, a partir da abertura da conta e não depois do alerta; nesse caso a
+    quantidade de reportes anteriores é obrigatória, de 1 em diante)."""
     erros: List[str] = []
-    if not qtd_reportes_valida(qtd_reportes):
+    if not qtd_reportes_valida(qtd_reportes, data_ultimo_reporte):
         erros.append(ERRO_QTD_REPORTES)
     alerta, conta, ultimo = parse_data_br(data_alerta), parse_data_br(data_conta), parse_data_br(data_ultimo_reporte)
     if not conta:
@@ -409,7 +410,7 @@ def validar_datas_conta(data_conta: str, data_ultimo_reporte: str, data_alerta: 
         erros.append("A data de abertura da conta deve ser anterior à data do alerta")
     if (data_ultimo_reporte or "").strip():
         if not ultimo:
-            erros.append("Data do último reporte (use DD/MM/AAAA ou deixe em branco)")
+            erros.append("Data e motivo do último reporte (comece pela data DD/MM/AAAA ou deixe em branco)")
         elif alerta and ultimo > alerta:
             erros.append("A data do último reporte não pode ser depois da data do alerta")
         elif conta and ultimo < conta:
@@ -1183,7 +1184,8 @@ def aplicar_dados_extraidos(caso: Caso, dados: Dict[str, Any], hoje: Optional[da
          _txt(_pick(thun, "dataAberturaConta", "dataAberturaContaUltimoReporte")))
     _set(caso, "comp_data_ultimo_reporte", _txt(thun.get("dataUltimoReporte")))
     qtd = _txt(thun.get("quantidadeReportesAnteriores"))
-    _set(caso, "comp_qtd_reportes_anteriores", qtd if qtd_reportes_valida(qtd) else "")
+    _set(caso, "comp_qtd_reportes_anteriores",
+         qtd_reportes_efetiva(qtd, caso.comp_data_ultimo_reporte) if qtd_reportes_valida(qtd, "x") else "")
 
     if isinstance(outras, list):
         itens = [OutraMovimentacao(tipo=_tipo_outra_mov(o.get("tipo")), info=_txt(o.get("info")))
@@ -1358,7 +1360,8 @@ _ROTULOS_KYC = {
     "tipo_pep": ("Tipo de PEP", ""),
     "descricao_pep": ("Descrição do PEP e carência", "Cargo, órgão e carência"),
     "midia_negativa_detalhe": ("Detalhes da mídia negativa", "Link (se houver), resumo, data e fonte"),
-    "historico_pld_detalhe": ("Detalhes do histórico de PLD", ""),
+    "historico_pld_detalhe": ("Histórico de PLD: data completa do reporte (dia, mês e ano) e motivo",
+                              "Ex: 15/03/2024 - movimentação atípica"),
     "historico_fraude_detalhe": ("Detalhes do histórico de fraude", ""),
 }
 OPCOES_KYC = {"tipo_regiao_risco": TIPOS_REGIAO_RISCO_1, "tipo_pep": TIPOS_PEP}
@@ -1368,7 +1371,7 @@ _SINAIS_CONTRAPARTE = {
     "registro_societario": ("Registro societário", "Razão social, data de abertura, situação cadastral e ramo"),
     "regiao_risco": ("Região de risco", "Cidade/Estado e risco da região"),
     "pep": ("PEP", "Tipo de PEP, descrição e carência"),
-    "historico_pld": ("Histórico de PLD", "Detalhes"),
+    "historico_pld": ("Histórico de PLD", "Data completa do reporte (DD/MM/AAAA) e motivo"),
     "historico_fraude": ("Histórico de fraude", "Detalhes"),
     "midia_negativa": ("Mídia negativa", "Link (se houver), data e fonte"),
 }
@@ -1378,6 +1381,24 @@ _SEP = "__"  # chaves de contraparte: cp__<cred|deb>__<índice>__<campo>_detalhe
 
 def _vazio(v: Any) -> bool:
     return not (v or "").strip()
+
+
+def _pld_pendente(sim: Any, detalhe: Any) -> bool:
+    """Histórico de PLD "Sim" sem a data COMPLETA (dia, mês e ano) do reporte: só o ano ou nenhuma data não basta."""
+    return sim == "Sim" and (_vazio(detalhe) or parse_data_br(str(detalhe)) is None)
+
+
+_RE_SO_DATA = re.compile(r"^\s*\d{1,2}/\d{1,2}/\d{4}\s*$")
+
+
+def _mesclar_data_pld(antigo: str, resposta: str) -> str:
+    """Resposta da pergunta do histórico de PLD. Se o analista deu só a data e já havia texto (ex: "Reporte ao COAF
+    em 2024 por movimentação atípica"), mantém o texto e acrescenta a data; senão vale a resposta inteira."""
+    resposta = resposta.strip()
+    antigo = (antigo or "").strip()
+    if antigo and _RE_SO_DATA.match(resposta):
+        return f"{antigo} (data do reporte: {resposta})"
+    return resposta
 
 
 def _chave_cp(lado: str, i: int, campo: str) -> str:
@@ -1494,6 +1515,8 @@ def marcar_sinais_do_texto_kyc(caso: Caso, texto_kyc: str) -> None:
     veio vazio, copia para ele o que o analista escreveu; `faltas_kyc` pede só o que ainda faltar. Menções
     negadas ("não é PEP") são ignoradas, e o sinal que a IA atribuiu a um sócio ou contraparte não vira do titular."""
     outros = [*caso.socios, *caso.contrapartes_credito, *caso.contrapartes_debito]
+    # a linha do "último reporte" tem campo próprio (Thundera): não vira histórico de PLD
+    texto_kyc = "\n".join(x for x in (texto_kyc or "").splitlines() if not _ultimo_reporte_da_linha(x))
     for sim, det, rx in _SINAIS_TEXTO_KYC:
         linha = _linha_afirmada(texto_kyc, rx)
         if not linha or (getattr(caso, sim) != "Sim" and any(getattr(o, sim, "") == "Sim" for o in outros)):
@@ -1625,6 +1648,241 @@ def _campo_kyc(rotulo: str) -> str:
     if r in ("outras informacoes", "outras informacoes relevantes", "outras"):
         return "outras"
     return ""
+
+
+_RE_ABERTURA_CONTA = r"abertura\s+(?:d[aoe]\s+)?(?:sua\s+)?conta|conta\s+(?:foi\s+)?(?:aberta|criada)"
+_RE_DATA_ABERTURA_CONTA = re.compile(
+    r"(?:" + _RE_ABERTURA_CONTA + r")[^\d\n]{0,25}(\d{1,2}/\d{1,2}/\d{4})")
+_RE_TEM_ABERTURA_CONTA = re.compile(_RE_ABERTURA_CONTA)
+
+
+def data_abertura_conta_do_texto(texto: str) -> str:
+    """Data (DD/MM/AAAA, completa e válida) da abertura da CONTA do cliente quando o analista a escreveu em qualquer
+    um dos textos ("Abertura da conta: 10/01/2020", "conta aberta em 10/01/2020"); vazio se não houver."""
+    t = _sem_acento(texto or "").lower()
+    for m in _RE_DATA_ABERTURA_CONTA.finditer(t):
+        d = parse_data_br(m.group(1))
+        if d:
+            return formatar_data_br(d)
+    return ""
+
+
+def remover_abertura_conta_das_outras(caso: Caso) -> None:
+    """A abertura da conta tem campo próprio no formulário: não fica em "Outras informações relevantes"."""
+    linhas: List[str] = []
+    for linha in (caso.outras_info or "").splitlines():
+        partes = [x for x in linha.split(";") if not _RE_TEM_ABERTURA_CONTA.search(_sem_acento(x).lower())]
+        if partes:
+            linhas.append(";".join(partes).strip() if len(partes) != len(linha.split(";")) else linha)
+    caso.outras_info = "\n".join(x for x in linhas if x.strip())
+
+
+_CAMPOS_SINAIS = ("pep", "midia", "pld", "fraude")
+_RE_ULTIMO_REPORTE = re.compile(
+    r"^\s*(?:data\s+(?:e\s+motivo\s+)?d[oe]\s+(?:o\s+)?)?(?:ultim[oa]s?\s+reporte|data\s+(?:e\s+motivo\s+)?do\s+reporte)"
+    r"\s*(?:d[oae]s?\s+\w+\s*)?[:\-–]\s*(.+?)\s*$", re.I)
+
+
+def _rotulo_da_linha(linha: str) -> Tuple[str, str]:
+    m = re.match(r"^\s*([^:]{2,45}?)\s*:\s*(.+?)\s*$", linha)
+    return (m.group(1), m.group(2)) if m else ("", "")
+
+
+def _ultimo_reporte_da_linha(linha: str) -> str:
+    m = _RE_ULTIMO_REPORTE.match(_sem_acento(linha))
+    if not m or not parse_data_br(m.group(1)):
+        return ""
+    # devolve o texto original (com acentos) depois do rótulo
+    return re.split(r"\s*[:\-–]\s*", linha.strip(), maxsplit=1)[1].strip()
+
+
+_CAMPO_CONTRAPARTE = {"pep": ("pep", "pep_detalhe"), "midia": ("midia_negativa", "midia_negativa_detalhe"),
+                      "pld": ("historico_pld", "historico_pld_detalhe"),
+                      "fraude": ("historico_fraude", "historico_fraude_detalhe")}
+_RE_FALA_DE_CONTRAPARTE = re.compile(r"contraparte|\buma\s+delas\b|\bum\s+deles\b|\bdelas\b|\bdeles\b|remetente|"
+                                     r"favorecid|destinatari|pagador|recebedor|socios?\s+d[ae]s?\s+contraparte")
+
+
+def _fala_de_contraparte(linha: str) -> bool:
+    return bool(_RE_FALA_DE_CONTRAPARTE.search(_sem_acento(linha).lower()))
+
+
+def _contraparte_citada(caso: Caso, linha: str) -> Optional[ContraparteMovimentacao]:
+    """Contraparte já criada cujo nome aparece na linha (sem acento nem caixa)."""
+    t = _sem_acento(linha).lower()
+    for cp in [*caso.contrapartes_credito, *caso.contrapartes_debito]:
+        nome = _sem_acento(cp.nome or "").lower().strip()
+        if len(nome) >= 3 and nome in t:
+            return cp
+    return None
+
+
+def _marcar_sinais_da_frase_na_contraparte(cp: ContraparteMovimentacao, linha: str) -> bool:
+    """Frase solta que cita a contraparte ("João Silva - PEP: prefeito"): marca o que ela afirma, só nela."""
+    achou = False
+    for sim, det in _CAMPO_CONTRAPARTE.values():
+        rx = next(r for s_, d_, r in _SINAIS_TEXTO_KYC if s_ == sim)
+        if _linha_afirmada(linha, rx):
+            setattr(cp, sim, "Sim")
+            if not (getattr(cp, det) or "").strip():
+                setattr(cp, det, linha.strip())
+            achou = True
+    return achou
+
+
+def _gravar_sinal_contraparte(cp: ContraparteMovimentacao, campo: str, valor: str) -> None:
+    sim, det = _CAMPO_CONTRAPARTE[campo]
+    nega = bool(_NEGA_VALOR.match(valor or ""))
+    setattr(cp, sim, "Não" if nega else "Sim")
+    setattr(cp, det, "" if nega else (valor or "").strip())
+
+
+def aplicar_sinais_rotulados(caso: Caso, texto: str) -> None:
+    """Linhas "PEP: ...", "Mídia negativa: ...", "Histórico de PLD: ...", "Histórico de fraude: ..." das caixas de
+    Movimentações e Comportamentos: quando se referem a uma contraparte (citam o nome dela, a palavra "contraparte"
+    ou vêm logo depois da linha dela), vão SÓ para os campos dessa contraparte. REGRA FIXA: o que é digitado em
+    Movimentações ou Comportamentos NUNCA vai para os dados do titular no KYC (só o bloco do KYC alimenta o titular).
+    A linha "Último reporte: DD/MM/AAAA - motivo" (campo da Thundera) vale em qualquer caixa."""
+    if caso.eh_pj():
+        return
+    ctx: Any = None  # None | contraparte citada na linha anterior | "?" (contraparte ainda não identificada)
+    for linha in (texto or "").splitlines():
+        if not linha.strip():
+            ctx = None
+            continue
+        rot, valor = _rotulo_da_linha(linha)
+        campo = _campo_kyc(rot) if rot else ""
+        if campo in _CAMPOS_SINAIS:
+            alvo = _contraparte_citada(caso, linha) or (ctx if isinstance(ctx, ContraparteMovimentacao) else None)
+            if alvo is not None:
+                _gravar_sinal_contraparte(alvo, campo, valor)
+            continue  # sem contraparte identificada: não é dado do titular nem de ninguém (fica só no texto)
+        ult = _ultimo_reporte_da_linha(linha)
+        if ult and ctx is None and not _fala_de_contraparte(linha) and not (caso.comp_data_ultimo_reporte or "").strip():
+            caso.comp_data_ultimo_reporte = ult
+        cp = _contraparte_citada(caso, linha)
+        if cp is not None:
+            _marcar_sinais_da_frase_na_contraparte(cp, linha)
+        ctx = cp if cp is not None else ("?" if _fala_de_contraparte(linha) else None)
+
+
+_CAMPOS_TEXTO_KYC = (  # texto livre: o valor tem de vir das palavras escritas na caixa de KYC
+    "nome_cliente", "cidade_estado", "ultima_atualizacao_cadastral", "profissao_informada", "registro_profissional",
+    "reg_soc_razao_social", "reg_soc_situacao_cadastral", "reg_soc_ramo_atividade", "reg_soc_porte",
+    "reg_soc_endereco", "reg_soc_data_abertura", "nome_empresa", "data_abertura", "ramo_atividade", "porte",
+    "endereco", "rep_nome", "rep_reg_prof", "rep_reg_soc")
+_CAMPOS_VALOR_KYC = ("renda_presumida", "reg_soc_faturamento_presumido", "faturamento_presumido", "rep_renda_presumida")
+_RE_PALAVRAS = re.compile(r"[a-z0-9]{3,}")
+_RE_REGISTRO_SOC_KYC = _SINAIS_TEXTO_CONTRAPARTE[0][1]
+_RE_REGIAO_KYC = re.compile(r"regi[ãa]o\s+de\s+risco|fronteira|garimpo|extra[çc][ãa]o|quadril[áa]tero|madeireir|"
+                            r"minera[çc][ãa]o|\bborder|risco", re.I)
+_RE_ONLINE_KYC = re.compile(r"online|internet|rede\s+social|redes\s+sociais|instagram|facebook|site|\bweb|fachada|"
+                            r"loja\s+f[ií]sica", re.I)
+
+
+def _veio_do_kyc(valor: str, texto: str) -> bool:
+    """O valor aparece (palavras, com tolerância) no texto da caixa de KYC?"""
+    palavras = _RE_PALAVRAS.findall(_sem_acento(valor))
+    if not palavras:
+        return True
+    achadas = sum(1 for w in palavras if re.search(r"(?<![a-z0-9])" + re.escape(w), texto))
+    return achadas >= max(1, round(0.6 * len(palavras)))
+
+
+def _digitos_significativos(valor: str) -> str:
+    return re.sub(r"\D", "", valor or "").lstrip("0").rstrip("0")
+
+
+def _valor_veio_do_kyc(valor: str, texto: str) -> bool:
+    alvo = _digitos_significativos(valor)
+    if not alvo:
+        return True
+    return any(_digitos_significativos(t) == alvo for t in re.findall(r"\d[\d.,]*", texto))
+
+
+def restringir_kyc_ao_texto_do_kyc(caso: Caso, kyc: str) -> None:
+    """REGRA FIXA: os dados do titular no KYC só vêm da caixa de KYC, nunca das caixas de Movimentações ou
+    Comportamentos. Cada campo do titular que a IA devolveu só fica se o valor aparece no texto do KYC; o resto é
+    descartado. Exceção: se o próprio texto do KYC autoriza criar dados ("aleatório", "invente"), a IA pode criar."""
+    texto = _sem_acento(kyc or "")
+    padrao = Caso(numero_caso="tmp", tipo_caso=caso.tipo_caso)
+
+    def zerar(*campos: str) -> None:
+        for c in campos:
+            setattr(caso, c, getattr(padrao, c))
+
+    if autoriza_invencao(kyc or "") and texto.strip():
+        return
+    for c in _CAMPOS_TEXTO_KYC:
+        if (getattr(caso, c) or "").strip() and not _veio_do_kyc(getattr(caso, c), texto):
+            zerar(c)
+    for c in _CAMPOS_VALOR_KYC:
+        if (getattr(caso, c) or "").strip() and not _valor_veio_do_kyc(getattr(caso, c), texto):
+            zerar(c)
+    if (caso.idade or "").strip() and not re.search(r"(?<!\d)" + re.escape(caso.idade.strip()) + r"(?!\d)", texto):
+        zerar("idade")
+    if not caso.nome_cliente.strip():
+        zerar("genero")
+    if caso.registro_societario == "Sim" and not _RE_REGISTRO_SOC_KYC.search(texto):
+        zerar("registro_societario", "reg_soc_razao_social", "reg_soc_data_abertura", "reg_soc_situacao_cadastral",
+              "reg_soc_ramo_atividade", "reg_soc_porte", "reg_soc_faturamento_presumido", "reg_soc_endereco")
+    if caso.regiao_risco == "Sim" and not _RE_REGIAO_KYC.search(texto):
+        zerar("regiao_risco", "tipo_regiao_risco", "tipo_regiao_risco_2")
+        if not caso.eh_pj():
+            zerar("cidade_estado")
+    for sim, det in (("presenca_online", None), ("fachada_empresa", None)):
+        if getattr(caso, sim) == "Sim" and not _RE_ONLINE_KYC.search(texto):
+            zerar(sim)
+    zerar_sinais_nao_mencionados(caso, kyc or "")
+    linhas = [x for x in (caso.outras_info or "").splitlines() if x.strip() and _veio_do_kyc(x, texto)]
+    caso.outras_info = "\n".join(linhas)
+    caso.socios = [so for so in caso.socios
+                   if (_veio_do_kyc(so.nome, texto) if (so.nome or "").strip() else "socio" in texto)]
+    for rep in ("rep_hist_pld", "rep_hist_fraude"):
+        if (getattr(caso, rep) or "").strip() and not _veio_do_kyc(getattr(caso, rep), texto):
+            zerar(rep)
+
+
+def tirar_sinais_das_outras_informacoes(caso: Caso) -> None:
+    """PEP, mídia negativa, histórico de PLD (COAF), histórico de fraude e último reporte têm campo próprio:
+    se a IA os colocou em "Outras informações relevantes", a informação sai de lá e vai para o campo certo
+    (o da contraparte, se a linha cita uma contraparte; nunca o do titular nesse caso)."""
+    mantidas: List[str] = []
+    for linha in (caso.outras_info or "").splitlines():
+        if not linha.strip():
+            continue
+        cp = _contraparte_citada(caso, linha)
+        if cp is None and _fala_de_contraparte(linha):
+            mantidas.append(linha)  # fala de contraparte que não deu para identificar: não vira dado do titular
+            continue
+        ult = _ultimo_reporte_da_linha(linha)
+        if ult and cp is None:
+            if not (caso.comp_data_ultimo_reporte or "").strip():
+                caso.comp_data_ultimo_reporte = ult
+            continue
+        rot, valor = _rotulo_da_linha(linha)
+        campo = _campo_kyc(rot) if rot else ""
+        if campo in _CAMPOS_SINAIS:
+            if cp is not None:
+                _gravar_sinal_contraparte(cp, campo, valor)
+            elif not caso.eh_pj():
+                aplicar_kyc_estruturado(caso, linha)
+            continue
+        if cp is not None:  # frase solta que cita uma contraparte: o sinal é dela, nunca do titular
+            if not _marcar_sinais_da_frase_na_contraparte(cp, linha):
+                mantidas.append(linha)
+            continue
+        destino = next(((sim, det, rx) for sim, det, rx in _SINAIS_TEXTO_KYC
+                        if (m := rx.search(linha)) and m.start() <= 25), None)
+        if destino and not caso.eh_pj():
+            sim, det, rx = destino
+            if _linha_afirmada(linha, rx):
+                setattr(caso, sim, "Sim")
+                if not (getattr(caso, det) or "").strip():
+                    setattr(caso, det, linha.strip())
+            continue
+        mantidas.append(linha)
+    caso.outras_info = "\n".join(mantidas)
 
 
 def aplicar_kyc_estruturado(caso: Caso, texto_kyc: str) -> List[str]:
@@ -1780,12 +2038,16 @@ def faltas_kyc(caso: Caso) -> List[str]:
         f += [a for a in ("tipo_pep", "descricao_pep") if _vazio(getattr(caso, a))]
     for sim, det in (("midia_negativa", "midia_negativa_detalhe"), ("historico_pld", "historico_pld_detalhe"),
                      ("historico_fraude", "historico_fraude_detalhe")):
-        if getattr(caso, sim) == "Sim" and _vazio(getattr(caso, det)):
+        pendente = (_pld_pendente(caso.historico_pld, caso.historico_pld_detalhe) if sim == "historico_pld"
+                    else getattr(caso, sim) == "Sim" and _vazio(getattr(caso, det)))
+        if pendente:
             f.append(det)
     for lado, (_, attr_lista) in _LADOS.items():
         for i, cp in enumerate(getattr(caso, attr_lista)):
             for campo in _SINAIS_CONTRAPARTE:
-                if getattr(cp, campo) == "Sim" and _vazio(getattr(cp, campo + "_detalhe")):
+                pendente = (_pld_pendente(cp.historico_pld, cp.historico_pld_detalhe) if campo == "historico_pld"
+                            else getattr(cp, campo) == "Sim" and _vazio(getattr(cp, campo + "_detalhe")))
+                if pendente:
                     f.append(_chave_cp(lado, i, campo))
     for i, so in enumerate(caso.socios):
         if so.regiao_risco == "Sim" and _vazio(so.tipo_regiao_risco):
@@ -1794,7 +2056,9 @@ def faltas_kyc(caso: Caso) -> List[str]:
             f += [_chave_so(i, a) for a in ("tipo_pep", "descricao_pep") if _vazio(getattr(so, a))]
         for sim, det in (("midia_negativa", "midia_negativa_detalhe"), ("historico_pld", "historico_pld_detalhe"),
                          ("historico_fraude", "historico_fraude_detalhe")):
-            if getattr(so, sim) == "Sim" and _vazio(getattr(so, det)):
+            pendente = (_pld_pendente(so.historico_pld, so.historico_pld_detalhe) if sim == "historico_pld"
+                        else getattr(so, sim) == "Sim" and _vazio(getattr(so, det)))
+            if pendente:
                 f.append(_chave_so(i, det))
     return f
 
@@ -1837,12 +2101,14 @@ def aplicar_respostas_kyc(caso: Caso, respostas: Dict[str, str]) -> None:
             continue
         if chave.startswith("cp" + _SEP):
             lado, i, campo = _ler_chave_cp(chave)
-            setattr(getattr(caso, _LADOS[lado][1])[i], campo, valor)
+            cp = getattr(caso, _LADOS[lado][1])[i]
+            setattr(cp, campo, _mesclar_data_pld(getattr(cp, campo), valor) if campo == "historico_pld_detalhe" else valor)
         elif chave.startswith("so" + _SEP):
             i, attr = _ler_chave_so(chave)
-            setattr(caso.socios[i], attr, valor)
+            so = caso.socios[i]
+            setattr(so, attr, _mesclar_data_pld(getattr(so, attr), valor) if attr == "historico_pld_detalhe" else valor)
         elif chave in _ROTULOS_KYC:
-            setattr(caso, chave, valor)
+            setattr(caso, chave, _mesclar_data_pld(getattr(caso, chave), valor) if chave == "historico_pld_detalhe" else valor)
     if caso.tipo_regiao_risco != TIPOS_REGIAO_RISCO_1[2]:
         caso.tipo_regiao_risco_2 = ""  # só existe quando o risco é "Outras Regiões de Risco"
 
@@ -1951,6 +2217,13 @@ def extrair_caso_via_ia(tipo_caso: str, fator_gerador: str, data_alerta: str, se
     aplicar_dados_extraidos(caso, dados, hoje)
     if blocos is not None:
         aplicar_kyc_estruturado(caso, kyc)  # linhas "Campo: valor" valem mais que a leitura da IA
+        aplicar_sinais_rotulados(caso, f"{kyc}\n{movimentacoes}\n{comportamentos}")  # contrapartes e último reporte
+        restringir_kyc_ao_texto_do_kyc(caso, kyc)
+    tirar_sinais_das_outras_informacoes(caso)
+    data_conta = data_abertura_conta_do_texto(f"{kyc}\n{movimentacoes}\n{comportamentos}\n{resumo}")
+    if data_conta:  # a data escrita pelo analista vale mais que a leitura da IA
+        caso.comp_data_abertura_ultimo_reporte = data_conta
+    remover_abertura_conta_das_outras(caso)
     completar_outras_movimentacoes(caso, movimentacoes if blocos is not None else outras_movimentacoes)
     _ajustar_evasao_cripto(caso)
     texto_total = f"{resumo}\n{outras_movimentacoes}"

@@ -578,7 +578,7 @@ def _secao_thundera(ctx: _Ctx, caso, grafico_png: Optional[bytes]) -> List[Any]:
                 out.append(Paragraph(_t(linha), ctx.st["texto"]))
     out.append(Spacer(1, 4))
     out += _pilulas(ctx, [("Data de abertura da conta", caso.comp_data_abertura_ultimo_reporte),
-                          ("Data do último reporte", core.ultimo_reporte_ou_sem_historico(caso)),
+                          ("Data e motivo do último reporte", core.ultimo_reporte_ou_sem_historico(caso)),
                           ("Quantidade de reportes anteriores", caso.comp_qtd_reportes_anteriores)])
     return out
 

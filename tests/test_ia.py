@@ -515,10 +515,10 @@ class TestPerguntasKYCContrapartes(unittest.TestCase):
     def test_respostas_vao_para_a_contraparte_certa(self):
         caso = self._caso()
         ia.aplicar_respostas_kyc(caso, {"cp__cred__1__pep_detalhe": "Prefeito, sem carência",
-                                        "cp__deb__0__historico_pld_detalhe": "COAF 2025",
+                                        "cp__deb__0__historico_pld_detalhe": "COAF 12/05/2025",
                                         "cp__cred__1__midia_negativa_detalhe": ""})
         self.assertEqual(caso.contrapartes_credito[1].pep_detalhe, "Prefeito, sem carência")
-        self.assertEqual(caso.contrapartes_debito[0].historico_pld_detalhe, "COAF 2025")
+        self.assertEqual(caso.contrapartes_debito[0].historico_pld_detalhe, "COAF 12/05/2025")
         self.assertEqual(caso.contrapartes_credito[0].pep_detalhe, "Vereadora, carência até 2028")
         self.assertEqual(len(ia.faltas_kyc(caso)), 4)  # a resposta vazia segue pendente
 
@@ -1481,10 +1481,12 @@ class TestDatasDaConta(unittest.TestCase):
         self.assertTrue(ia.validar_datas_conta("10/01/2027", "", "15/06/2026"))
 
     def test_ultimo_reporte_preenchido_precisa_ser_valido(self):
-        self.assertEqual(ia.validar_datas_conta("10/01/2020", "05/03/2026", "15/06/2026"), [])
-        self.assertTrue(ia.validar_datas_conta("10/01/2020", "abc", "15/06/2026"))
-        self.assertTrue(ia.validar_datas_conta("10/01/2020", "01/01/2019", "15/06/2026"))
-        self.assertTrue(ia.validar_datas_conta("10/01/2020", "01/01/2027", "15/06/2026"))
+        q = dict(qtd_reportes="1")
+        self.assertEqual(ia.validar_datas_conta("10/01/2020", "05/03/2026", "15/06/2026", **q), [])
+        self.assertEqual(ia.validar_datas_conta("10/01/2020", "05/03/2026 - fracionamento de valores", "15/06/2026", **q), [])
+        self.assertTrue(ia.validar_datas_conta("10/01/2020", "fracionamento, sem data", "15/06/2026", **q))
+        self.assertTrue(ia.validar_datas_conta("10/01/2020", "01/01/2019 - motivo", "15/06/2026", **q))
+        self.assertTrue(ia.validar_datas_conta("10/01/2020", "01/01/2027 - motivo", "15/06/2026", **q))
 
 
 if __name__ == "__main__":
@@ -1676,13 +1678,226 @@ class TestDatasDaConta(unittest.TestCase):
         self.assertTrue(ia.validar_datas_conta("10/01/2027", "", "15/06/2026"))
 
     def test_ultimo_reporte_preenchido_precisa_ser_valido(self):
-        self.assertEqual(ia.validar_datas_conta("10/01/2020", "05/03/2026", "15/06/2026"), [])
-        self.assertTrue(ia.validar_datas_conta("10/01/2020", "abc", "15/06/2026"))
-        self.assertTrue(ia.validar_datas_conta("10/01/2020", "01/01/2019", "15/06/2026"))
-        self.assertTrue(ia.validar_datas_conta("10/01/2020", "01/01/2027", "15/06/2026"))
+        q = dict(qtd_reportes="1")
+        self.assertEqual(ia.validar_datas_conta("10/01/2020", "05/03/2026", "15/06/2026", **q), [])
+        self.assertEqual(ia.validar_datas_conta("10/01/2020", "05/03/2026 - fracionamento de valores", "15/06/2026", **q), [])
+        self.assertTrue(ia.validar_datas_conta("10/01/2020", "fracionamento, sem data", "15/06/2026", **q))
+        self.assertTrue(ia.validar_datas_conta("10/01/2020", "01/01/2019 - motivo", "15/06/2026", **q))
+        self.assertTrue(ia.validar_datas_conta("10/01/2020", "01/01/2027 - motivo", "15/06/2026", **q))
 
     def test_quantidade_de_reportes_so_numero(self):
-        self.assertEqual(ia.validar_datas_conta("10/01/2020", "", "15/06/2026", qtd_reportes="0"), [])
-        self.assertEqual(ia.validar_datas_conta("10/01/2020", "", "15/06/2026", qtd_reportes=""), [])
-        self.assertTrue(ia.validar_datas_conta("10/01/2020", "", "15/06/2026", qtd_reportes="abc"))
-        self.assertTrue(ia.validar_datas_conta("10/01/2020", "", "15/06/2026", qtd_reportes="-1"))
+        u = "05/03/2026 - motivo"
+        # sem último reporte a quantidade é ignorada; com último reporte é obrigatória, de 1 em diante
+        self.assertEqual(ia.validar_datas_conta("10/01/2020", "", "15/06/2026", qtd_reportes="abc"), [])
+        self.assertEqual(ia.validar_datas_conta("10/01/2020", u, "15/06/2026", qtd_reportes="1"), [])
+        self.assertEqual(ia.validar_datas_conta("10/01/2020", u, "15/06/2026", qtd_reportes="12"), [])
+        for ruim in ("", "0", "abc", "-1", "2,5"):
+            self.assertTrue(ia.validar_datas_conta("10/01/2020", u, "15/06/2026", qtd_reportes=ruim), ruim)
+
+
+class TestAberturaDaContaNoTexto(unittest.TestCase):
+    def test_data_escrita_em_qualquer_formato_comum(self):
+        for t in ("Abertura da conta: 10/01/2022", "Data de abertura da conta: 10/01/2022",
+                  "Conta aberta em 10/01/2022.", "A conta foi criada no dia 10/01/2022 pelo app"):
+            self.assertEqual(ia.data_abertura_conta_do_texto(t), "10/01/2022", t)
+        self.assertEqual(ia.data_abertura_conta_do_texto("Abertura da conta: 5/1/2021"), "05/01/2021")
+        for t in ("", "Conta aberta em 2022", "Data de abertura da empresa: 10/01/2010", "Abertura da conta: 31/02/2022"):
+            self.assertEqual(ia.data_abertura_conta_do_texto(t), "", t)
+
+    def test_nao_fica_em_outras_informacoes_e_preenche_o_campo_proprio(self):
+        d = {"kyc": {"nome": "Ana", "outrasInformacoes": "Dispositivo: compartilhado\nConta aberta em 10/01/2022"},
+             "thundera": {}}
+        with mock.patch("ia.extrair_dados_do_texto", return_value=d):
+            caso, _ = ia.extrair_caso_via_ia(
+                "Pessoa Física (PF)", "Alerta", "15/06/2026", "Sentença",
+                kyc="Nome: Ana\nOutras informações: Dispositivo compartilhado; Conta aberta em 10/01/2022")
+        self.assertEqual(caso.comp_data_abertura_ultimo_reporte, "10/01/2022")
+        self.assertNotIn("10/01/2022", caso.outras_info)
+        self.assertNotIn("Conta aberta", caso.outras_info)
+        self.assertIn("Dispositivo", caso.outras_info)
+
+    def test_prompt_manda_a_data_para_o_campo_proprio(self):
+        self.assertIn("NUNCA a coloque em outrasInformacoes", ia.SYSTEM_PROMPT_PF)
+
+
+class TestHistoricoPldComDataCompleta(unittest.TestCase):
+    def _caso(self, detalhe):
+        c = Caso(numero_caso="t", tipo_caso="Pessoa Física (PF)")
+        c.historico_pld, c.historico_pld_detalhe = "Sim", detalhe
+        return c
+
+    def test_sem_data_completa_o_sentinela_pergunta(self):
+        for det in ("", "Reporte ao COAF em 2024", "COAF em março de 2024"):
+            self.assertEqual(ia.faltas_kyc(self._caso(det)), ["historico_pld_detalhe"], det)
+        self.assertEqual(ia.faltas_kyc(self._caso("Reporte ao COAF em 15/03/2024")), [])
+
+    def test_resposta_so_com_data_junta_ao_texto_existente(self):
+        c = self._caso("Reporte ao COAF em 2024 por movimentação atípica")
+        ia.aplicar_respostas_kyc(c, {"historico_pld_detalhe": "15/03/2024"})
+        self.assertIn("15/03/2024", c.historico_pld_detalhe)
+        self.assertIn("movimentação atípica", c.historico_pld_detalhe)
+        self.assertEqual(ia.faltas_kyc(c), [])
+
+    def test_resposta_sem_data_continua_pendente(self):
+        c = self._caso("")
+        ia.aplicar_respostas_kyc(c, {"historico_pld_detalhe": "em março"})
+        self.assertEqual(ia.faltas_kyc(c), ["historico_pld_detalhe"])
+
+
+class TestSinaisVaoParaOsCamposProprios(unittest.TestCase):
+    """PEP, mídia negativa, histórico de PLD, histórico de fraude e último reporte nunca ficam em Outras informações."""
+    LINHAS = ["PEP relacionado: irmão de vereador, carência até 2027", "Mídia negativa: contrabando, G1, 10/03/2025",
+              "Histórico de PLD: Reporte ao COAF em 15/03/2024 por movimentação atípica",
+              "Histórico de fraude: conta cancelada por fraude em 12/05/2023"]
+
+    def _rodar(self, kyc="", mov="", comp="", outras=""):
+        d = {"kyc": {"outrasInformacoes": outras}, "movimentacoes": {"periodo": "01/04/2026 até 30/06/2026",
+                                                                    "totalCredito": "R$1.000,00"}, "thundera": {}}
+        with mock.patch("ia.extrair_dados_do_texto", return_value=d):
+            c, _ = ia.extrair_caso_via_ia("Pessoa Física (PF)", "Alerta", "15/06/2026", "Sentença",
+                                          kyc=kyc, movimentacoes=mov, comportamentos=comp)
+        texto = "\n".join([kyc, mov, comp])
+        ia.zerar_sinais_nao_mencionados(c, texto)
+        ia.marcar_sinais_do_texto_kyc(c, kyc)
+        return c
+
+    def _confere(self, c):
+        self.assertEqual((c.pep, c.tipo_pep), ("Sim", "PEP Relacionado"))
+        self.assertIn("irmão de vereador", c.descricao_pep)
+        self.assertEqual((c.midia_negativa, c.midia_negativa_detalhe), ("Sim", "contrabando, G1, 10/03/2025"))
+        self.assertEqual(c.historico_pld, "Sim")
+        self.assertIn("15/03/2024", c.historico_pld_detalhe)
+        self.assertEqual(c.historico_fraude, "Sim")
+        self.assertIn("12/05/2023", c.historico_fraude_detalhe)
+        self.assertEqual(c.outras_info, "")
+
+    def test_digitados_no_kyc_mesmo_que_a_ia_repita_em_outras(self):
+        c = self._rodar(kyc="Nome: Ana\n" + "\n".join(self.LINHAS), outras="\n".join(self.LINHAS))
+        self._confere(c)
+
+    def test_regra_fixa_o_que_vem_de_movimentacoes_ou_comportamentos_nunca_e_do_titular(self):
+        for caixa in ("mov", "comp"):
+            c = self._rodar(kyc="Nome: Ana", **{caixa: "\n".join(self.LINHAS)})
+            self.assertEqual((c.pep, c.midia_negativa, c.historico_pld, c.historico_fraude), ("Não",) * 4, caixa)
+            self.assertEqual((c.descricao_pep, c.midia_negativa_detalhe, c.historico_pld_detalhe,
+                              c.historico_fraude_detalhe), ("",) * 4, caixa)
+            self.assertEqual(c.outras_info, "")
+
+    def test_ia_que_leu_kyc_do_titular_nas_outras_caixas_e_descartada(self):
+        d = {"kyc": {"nome": "Ana Souza", "idade": "30", "pep": "Sim", "descricaoPep": "vereadora",
+                     "historicoPld": "Sim", "historicoPldDetalhe": "COAF 15/03/2024",
+                     "outrasInformacoes": "Dispositivo compartilhado"},
+             "movimentacoes": {"periodo": "01/04/2026 até 30/06/2026", "totalCredito": "R$1.000,00"}, "thundera": {}}
+        with mock.patch("ia.extrair_dados_do_texto", return_value=d):
+            c, _ = ia.extrair_caso_via_ia("Pessoa Física (PF)", "Alerta", "15/06/2026", "Sentença", kyc="",
+                                          movimentacoes="Ana Souza, 30 anos, é PEP e foi reportada ao COAF.",
+                                          comportamentos="Dispositivo compartilhado")
+        self.assertEqual((c.nome_cliente, c.idade, c.pep, c.historico_pld, c.outras_info), ("", "", "Não", "Não", ""))
+        self.assertEqual(c.mov_total_credito, "R$1.000,00")  # a seção de movimentações segue valendo
+
+    def test_outra_informacao_de_verdade_continua_em_outras(self):
+        c = self._rodar(kyc="Nome: Ana\n" + "\n".join(self.LINHAS) + "\nDispositivo compartilhado com conta fraudulenta",
+                        outras="\n".join(self.LINHAS) + "\nDispositivo compartilhado com conta fraudulenta")
+        self.assertEqual(c.outras_info, "Dispositivo compartilhado com conta fraudulenta")
+        self.assertEqual(c.pep, "Sim")
+
+    def test_ultimo_reporte_vai_para_o_campo_proprio_e_nao_vira_pld(self):
+        ult = "Último reporte: 05/03/2026 - fracionamento de valores"
+        for kw in ({"kyc": "Nome: Ana\n" + ult}, {"kyc": "Nome: Ana", "comp": ult},
+                   {"kyc": "Nome: Ana", "comp": ult, "outras": ult}):  # a IA ainda repete o texto em outras
+            c = self._rodar(**kw)
+            self.assertEqual(c.comp_data_ultimo_reporte, "05/03/2026 - fracionamento de valores")
+            self.assertEqual(c.historico_pld, "Não")
+            self.assertEqual(c.outras_info, "")
+
+
+class TestSinaisDeContraparteNuncaViramDoTitular(unittest.TestCase):
+    CP = {"tipo": "Pessoa Física", "nome": "João Silva", "idade": "35", "cidadeEstado": "Recife/PE",
+          "porcentagem": "60", "valor": "R$600,00", "numTransacoes": "3"}
+
+    def _rodar(self, mov, outras=""):
+        d = {"kyc": {"outrasInformacoes": outras},
+             "movimentacoes": {"periodo": "01/04/2026 até 30/06/2026", "totalCredito": "R$1.000,00",
+                               "contrapartesCredito": [dict(self.CP)]}, "thundera": {}}
+        kyc = "Nome: Ana"
+        with mock.patch("ia.extrair_dados_do_texto", return_value=d):
+            c, _ = ia.extrair_caso_via_ia("Pessoa Física (PF)", "Alerta", "15/06/2026", "Sentença",
+                                          kyc=kyc, movimentacoes=mov)
+        ia.zerar_sinais_nao_mencionados(c, "\n".join([kyc, mov]))
+        ia.zerar_sinais_contrapartes(c, "\n".join([kyc, mov]))
+        ia.marcar_sinais_do_texto_kyc(c, kyc)
+        return c
+
+    def _titular_limpo(self, c):
+        self.assertEqual((c.pep, c.midia_negativa, c.historico_pld, c.historico_fraude), ("Não",) * 4)
+        self.assertEqual(c.outras_info, "")
+
+    def test_linhas_logo_depois_da_linha_da_contraparte(self):
+        mov = ("Contraparte de crédito: João Silva, 35 anos, R$ 600,00\nPEP: vereador de Recife\n"
+               "Mídia negativa: tráfico, G1, 10/03/2025\nHistórico de PLD: reporte ao COAF em 15/03/2024\n"
+               "Histórico de fraude: conta cancelada em 12/05/2023")
+        c = self._rodar(mov)
+        self._titular_limpo(c)
+        cp = c.contrapartes_credito[0]
+        self.assertEqual((cp.pep, cp.midia_negativa, cp.historico_pld, cp.historico_fraude), ("Sim",) * 4)
+        self.assertIn("vereador", cp.pep_detalhe)
+        self.assertIn("15/03/2024", cp.historico_pld_detalhe)
+
+    def test_linha_com_o_nome_da_contraparte(self):
+        c = self._rodar("Contraparte de crédito: João Silva, R$ 600,00\nSaque de R$ 100,00\nJoão Silva - PEP: prefeito")
+        self._titular_limpo(c)
+        self.assertEqual(c.contrapartes_credito[0].pep, "Sim")
+
+    def test_linha_que_fala_de_contraparte_sem_nome_nao_vai_para_o_titular(self):
+        c = self._rodar("Uma das contrapartes de crédito é João Silva.\nMídia negativa da contraparte: tráfico, G1")
+        self._titular_limpo(c)
+
+    def test_ia_repetiu_em_outras_informacoes_vai_para_a_contraparte(self):
+        mov = "Contraparte de crédito: João Silva, 35 anos, R$ 600,00\nPEP: vereador de Recife"
+        c = self._rodar(mov, outras="João Silva - PEP: vereador de Recife")
+        self._titular_limpo(c)
+        self.assertEqual(c.contrapartes_credito[0].pep, "Sim")
+
+    def test_sem_contraparte_no_contexto_nao_vira_dado_do_titular_nem_de_contraparte(self):
+        c = self._rodar("Saque de R$ 100,00\nPEP: vereador de Recife")
+        self.assertEqual(c.pep, "Não")  # regra fixa: Movimentações nunca alimenta o titular
+        self.assertEqual(c.contrapartes_credito[0].pep, "Não")
+
+
+class TestKycDoTitularSoVemDaCaixaDeKyc(unittest.TestCase):
+    """Regra fixa: nenhum dado do titular no KYC vem de Movimentações ou Comportamentos, mesmo com KYC preenchido."""
+    def _rodar(self, kyc, mov="", comp="", dados=None):
+        d = {"kyc": dados, "movimentacoes": {"periodo": "01/04/2026 até 30/06/2026", "totalCredito": "R$1.000,00"},
+             "thundera": {}}
+        with mock.patch("ia.extrair_dados_do_texto", return_value=d):
+            c, _ = ia.extrair_caso_via_ia("Pessoa Física (PF)", "Alerta", "15/06/2026", "Sentença",
+                                          kyc=kyc, movimentacoes=mov, comportamentos=comp)
+        return c
+
+    DADOS = {"nome": "Ana Souza", "idade": "30", "cidadeEstado": "Recife/PE", "rendaPresumida": "R$2.000,00",
+             "profissaoInformada": "Professora", "registroProfissional": "Sem registro profissional",
+             "registroSocietario": "Sim", "registroSocietarioDetalhes": {"razaoSocial": "Escola Norte Ltda"},
+             "outrasInformacoes": "Dispositivo compartilhado"}
+
+    def test_dado_que_so_esta_em_movimentacoes_ou_comportamentos_e_descartado(self):
+        c = self._rodar("Nome: Ana Souza", mov="Ana Souza, 30 anos, de Recife/PE, professora, renda R$ 2.000,00",
+                        comp="Dispositivo compartilhado; sócia da Escola Norte Ltda", dados=dict(self.DADOS))
+        self.assertEqual(c.nome_cliente, "Ana Souza")  # veio da caixa de KYC
+        self.assertEqual((c.idade, c.cidade_estado, c.renda_presumida, c.profissao_informada), ("", "", "", ""))
+        self.assertEqual((c.registro_societario, c.reg_soc_razao_social, c.outras_info), ("Não", "", ""))
+
+    def test_o_que_esta_na_caixa_de_kyc_continua_valendo_em_varios_formatos(self):
+        kyc = ("Ana Souza, 30 anos, de Recife/PE, professora, renda de R$ 2 mil. Sem registro profissional. "
+               "Sócia da Escola Norte Ltda. Dispositivo compartilhado com outra conta.")
+        c = self._rodar(kyc, dados=dict(self.DADOS))
+        self.assertEqual((c.nome_cliente, c.idade, c.cidade_estado), ("Ana Souza", "30", "Recife/PE"))
+        self.assertEqual((c.renda_presumida, c.profissao_informada), ("R$2.000,00", "Professora"))
+        self.assertEqual((c.registro_societario, c.reg_soc_razao_social), ("Sim", "Escola Norte Ltda"))
+        self.assertEqual(c.outras_info, "Dispositivo compartilhado")
+
+    def test_so_o_texto_do_kyc_pode_autorizar_dados_aleatorios(self):
+        dados = {"nome": "Ana Souza", "idade": "30"}
+        c = self._rodar("preencha com dados aleatórios", dados=dict(dados))
+        self.assertEqual((c.nome_cliente, c.idade), ("Ana Souza", "30"))
+        c = self._rodar("Nome: Bia", comp="preencha o KYC com dados aleatórios", dados=dict(dados))
+        self.assertEqual((c.nome_cliente, c.idade), ("Bia", ""))  # o nome é o do KYC; a idade inventada cai fora

@@ -25,7 +25,7 @@ KYC_TXT = [
     "Mora em região de fronteira, divisa com o Paraguai",
     "PEP relacionado: irmão de vereador, carência até 2027",
     "Mídia negativa: contrabando, G1, 10/03/2025",
-    "Reporte ao COAF em 2024 por movimentação atípica",
+    "Reporte ao COAF em 15/03/2024 por movimentação atípica",
     "Conta cancelada por fraude em 2023",
     "Compartilha dispositivo com outra conta",
 ]
@@ -175,8 +175,12 @@ def fluxo_automatico(p):
     s.snap("c04_caixa_comportamentos", page.get_by_label("Informações dos Comportamentos do cliente"))
     aparece(page, "Abertura da conta", 15000)
     digitar(page, "Abertura da conta", "10/01/2025")
+    digitar(page, "Motivo do Último Reporte", "05/03/2025 - fracionamento de valores")
+    aparece(page, "Quantidade de reportes anteriores", 15000)  # o campo só surge com o último reporte preenchido
+    digitar(page, "Quantidade de reportes anteriores", "2")
     s.snap("c05_mudanca_de_comportamento", page.get_by_label("Abertura da conta"),
-           [page.get_by_label("Abertura da conta"), page.get_by_label("Valor do mês da mudança")])
+           [page.get_by_label("Abertura da conta"), page.get_by_label("Valor do mês da mudança"),
+            page.get_by_label("Motivo do Último Reporte"), page.get_by_label("Quantidade de reportes anteriores")])
 
     clicar(page, "Preencher automaticamente|Continuar")
     aparece(page, "Razão social.*aleatoriamente")
@@ -246,7 +250,13 @@ def fluxo_manual(p):
     s.snap("z02_bloco1", texto(page, "Alerta / Sentença"))
     s.snap("z03_bloco2", texto(page, "KYC - Know Your Customer"))
     s.snap("z04_bloco3", texto(page, "Resumo de movimentações"))
-    s.snap("z05_bloco4", texto(page, "Thundera - AML 360"))
+    digitar(page, "Data de abertura da conta", "10/01/2025")
+    digitar(page, "Motivo do Último Reporte", "05/03/2025 - fracionamento de valores")
+    aparece(page, "Quantidade de reportes anteriores", 15000)
+    digitar(page, "Quantidade de reportes anteriores", "2")
+    s.snap("z05_bloco4", page.get_by_label("Motivo do Último Reporte"),
+           [page.get_by_label("Data de abertura da conta"), page.get_by_label("Motivo do Último Reporte"),
+            page.get_by_label("Quantidade de reportes anteriores")])
     # Mensagens Pix no manual: uma linha por mensagem, com lado, quantidade e a mensagem
     page.get_by_label("Mensagens Pix").first.click()
     esperar(page, 600)
