@@ -6,7 +6,7 @@ Sentinela PLD - Núcleo de lógica (Databricks)
 Módulo com a lógica de negócio que não depende de interface:
 
 - modelo de dados do caso (KYC PF/PJ, sócios, contrapartes de crédito/débito,
-  Thundera - AML 360, resolução e avaliação de qualidade);
+  AML 360, resolução e avaliação de qualidade);
 - cálculo da nota de qualidade (desconto por CATEGORIA, igual ao artefato);
 - classificação de risco geral do caso;
 - narrativa de "mudança de comportamento" e gráfico da timeline;
@@ -402,7 +402,7 @@ class Caso:
     contrapartes_debito: List[ContraparteMovimentacao] = field(default_factory=list)
     outras_movimentacoes: List[OutraMovimentacao] = field(default_factory=list)
 
-    # Bloco 4 - Thundera / AML 360
+    # Bloco 4 - AML 360
     comp_arredondamento: str = "Não"
     arredondamento_itens: List[ItemArredondamento] = field(default_factory=list)
     comp_pix: str = "Não"

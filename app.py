@@ -1065,7 +1065,7 @@ def tela_formulario() -> None:
 
     # ---- BLOCO 4 ----
     with estilo.cartao():
-        estilo.cabecalho_bloco("Bloco 4", "Thundera - AML 360")
+        estilo.cabecalho_bloco("Bloco 4", "AML 360")
         selecao_estreita("Transações em perfil de arredondamento nas unidades de milhar ou em valores aproximados",
                          "f_arred", SIM_NAO)
         if ss.get("f_arred") == "Sim":

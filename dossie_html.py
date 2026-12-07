@@ -4,7 +4,7 @@ Sentinela PLD - Aba "Informações do Caso" em HTML
 =================================================
 
 Gera os quatro cartões somente-leitura do dossiê (Alerta/Sentença, KYC,
-Resumo de Movimentações e Thundera - AML 360) no formato das capturas do
+Resumo de Movimentações e AML 360) no formato das capturas do
 manual: seções com título serifado, subtítulos com ✦ e "pílulas" de campo.
 
 É usado em duas telas: na prévia abaixo do formulário e na aba Informações do
@@ -240,7 +240,7 @@ def secao_movimentacoes(caso: Caso) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 4. Thundera - AML 360
+# 4. AML 360
 # ---------------------------------------------------------------------------
 
 def secao_thundera(caso: Caso, grafico_png: Optional[bytes] = None) -> str:
@@ -292,7 +292,7 @@ def secao_thundera(caso: Caso, grafico_png: Optional[bytes] = None) -> str:
     corpo += _p(("Data de abertura da conta", c.comp_data_abertura_ultimo_reporte),
                 ("Data e motivo do último reporte", ultimo_reporte_ou_sem_historico(c)),
                 ("Quantidade de reportes anteriores", c.comp_qtd_reportes_anteriores))
-    return _cartao("4. Thundera - AML 360", corpo)
+    return _cartao("4. AML 360", corpo)
 
 
 # ---------------------------------------------------------------------------

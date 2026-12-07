@@ -500,7 +500,7 @@ def _imagem_grafico(ctx: _Ctx, png: bytes) -> Optional[RLImage]:
 
 
 def _secao_thundera(ctx: _Ctx, caso, grafico_png: Optional[bytes]) -> List[Any]:
-    out = _titulo_secao(ctx, "4. Thundera - AML 360")
+    out = _titulo_secao(ctx, "4. AML 360")
     out += _subtitulo(ctx, "Transações em Perfil de Arredondamento nas Unidades de Milhar")
     if caso.comp_arredondamento == "Sim" and caso.arredondamento_itens:
         itens: List[Tuple[str, str]] = []

@@ -253,7 +253,7 @@ Abre em `http://localhost:8501`. Para sair do venv: `deactivate`.
    preenche esses três) e descreve o caso em três campos: **Informações do KYC**,
    **das Movimentações** (inclui saques, boletos, cartões etc.) e **dos Comportamentos**.
    Os três vão juntos, em blocos separados, e cada um preenche só a sua seção.
-3. Revise os 4 blocos: Alerta/Sentença, KYC, Resumo de Movimentações, Thundera/AML 360.
+3. Revise os 4 blocos: Alerta/Sentença, KYC, Resumo de Movimentações, AML 360.
    O formulário lista os campos obrigatórios que faltarem.
 4. **Gerar dossiê do caso** → grava no Banco (JSON + PDF) e mostra a prévia.
 5. **Dossiê** (3 abas): *Informações do Caso* (somente leitura), *Resolução do Caso*

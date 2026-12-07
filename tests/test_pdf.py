@@ -153,7 +153,7 @@ class TestEscopos(unittest.TestCase):
         t = texto_pdf(self.completo)
         for trecho in [
             "2026-8058FB", "João Paulo Carvalho Dias",
-            "Alerta / Sentença", "KYC - Know Your Customer", "Resumo de Movimentações", "Thundera - AML 360",
+            "Alerta / Sentença", "KYC - Know Your Customer", "Resumo de Movimentações", "AML 360",
             "Marcos Vinícius Andrade", "53% restante é referente às demais contrapartes de crédito",
             "48% restante é referente às demais contrapartes de débito",
             "1. Saques:", "CRÉDITOS — VALOR 1", "DÉBITOS — VALOR 6", "Valores Movimentados por Mês",
@@ -365,7 +365,7 @@ class TestEscopos(unittest.TestCase):
     @unittest.skipIf(PdfReader is None, "pypdf ausente")
     def test_informacoes_nao_tem_resolucao_nem_avaliacao(self):
         t = texto_pdf(self.info)
-        self.assertIn("Thundera - AML 360", t)
+        self.assertIn("AML 360", t)
         self.assertNotIn("Parecer Final do Analista", t)
         self.assertNotIn("NOTA FINAL", t)
 

@@ -1162,7 +1162,7 @@ def aplicar_dados_extraidos(caso: Caso, dados: Dict[str, Any], hoje: Optional[da
     if novas_d:
         caso.contrapartes_debito = novas_d
 
-    # ---- Bloco 4: Thundera -------------------------------------------------------
+    # ---- Bloco 4: AML 360 -------------------------------------------------------
     arred = _mapear_itens(thun, "arredondamentoItens", ItemArredondamento, ("cred_deb", "valor"),
                           ("arredondamentoQuantidade", "arredondamentoValor", "", "arredondamentoCredDeb"))
     pix = _mapear_itens(thun, "pixItens", MensagemPix, ("cred_deb", "mensagem"),
@@ -1515,7 +1515,7 @@ def marcar_sinais_do_texto_kyc(caso: Caso, texto_kyc: str) -> None:
     veio vazio, copia para ele o que o analista escreveu; `faltas_kyc` pede só o que ainda faltar. Menções
     negadas ("não é PEP") são ignoradas, e o sinal que a IA atribuiu a um sócio ou contraparte não vira do titular."""
     outros = [*caso.socios, *caso.contrapartes_credito, *caso.contrapartes_debito]
-    # a linha do "último reporte" tem campo próprio (Thundera): não vira histórico de PLD
+    # a linha do "último reporte" tem campo próprio (AML 360): não vira histórico de PLD
     texto_kyc = "\n".join(x for x in (texto_kyc or "").splitlines() if not _ultimo_reporte_da_linha(x))
     for sim, det, rx in _SINAIS_TEXTO_KYC:
         linha = _linha_afirmada(texto_kyc, rx)
@@ -1742,7 +1742,7 @@ def aplicar_sinais_rotulados(caso: Caso, texto: str) -> None:
     Movimentações e Comportamentos: quando se referem a uma contraparte (citam o nome dela, a palavra "contraparte"
     ou vêm logo depois da linha dela), vão SÓ para os campos dessa contraparte. REGRA FIXA: o que é digitado em
     Movimentações ou Comportamentos NUNCA vai para os dados do titular no KYC (só o bloco do KYC alimenta o titular).
-    A linha "Último reporte: DD/MM/AAAA - motivo" (campo da Thundera) vale em qualquer caixa."""
+    A linha "Último reporte: DD/MM/AAAA - motivo" (campo do AML 360) vale em qualquer caixa."""
     if caso.eh_pj():
         return
     ctx: Any = None  # None | contraparte citada na linha anterior | "?" (contraparte ainda não identificada)

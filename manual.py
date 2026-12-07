@@ -86,7 +86,7 @@ caso nas três caixas. Se faltar algum detalhe, o Sentinela pergunta. Antes de a
 <b>"O que o Sentinela entendeu"</b>, com o resumo do que vai ser preenchido: você confere e segue em
 <b>Abrir formulário preenchido</b> ou volta em <b>Voltar e editar</b>.</p>
 <p><b>Formulário.</b> É dividido em blocos: <b>Bloco 1</b> Alerta/Sentença, <b>Bloco 2</b> KYC (o <b>2.1</b> traz os
-sócios, só na PJ), <b>Bloco 3</b> Resumo de movimentações e <b>Bloco 4</b> Thundera AML 360 (arredondamento, Pix,
+sócios, só na PJ), <b>Bloco 3</b> Resumo de movimentações e <b>Bloco 4</b> AML 360 (arredondamento, Pix,
 timeline e mudança de comportamento). Os campos com ★ são obrigatórios. No fim fica o botão
 <b>Gerar dossiê do caso</b>.</p>
 <p><b>Dossiê.</b> Abre em três abas:</p>
@@ -272,7 +272,7 @@ Cada mensagem vira uma mensagem separada no dossiê, e o número é a quantidade
 </ul>
 
 <p><b>No preenchimento manual.</b> O marcador e o formato <code>arroz (2), feijão (5)</code> existem só no automático. No
-manual, o Pix é preenchido no <b>Bloco 4 (Thundera AML 360)</b>: em <b>Mensagens Pix</b>, escolha <b>Sim</b> e preencha
+manual, o Pix é preenchido no <b>Bloco 4 (AML 360)</b>: em <b>Mensagens Pix</b>, escolha <b>Sim</b> e preencha
 <b>uma linha por mensagem</b>, com <b>Créditos ou débitos</b>, <b>Quantidade</b> e <b>Mensagem Pix</b>. O resultado no
 dossiê é o mesmo:</p>
 <table>
@@ -424,7 +424,7 @@ PASSOS_ZERO: List[Passo] = [
     ("Bloco 1: Alerta / Sentença", "Preencha o fator gerador/alerta, a data do alerta e a descrição da sentença.", "z02_bloco1.png"),
     ("Bloco 2: KYC", "Preencha os dados do cliente, o cadastro e os sinais (registro societário, região de risco, PEP, mídia negativa, histórico de PLD e de fraude). Ao marcar \"Sim\" num sinal, aparece o campo do detalhe. Em <b>Outras informações relevantes</b>, escreva uma informação por linha. No caso NuInvest, os dados de KYC de NuInvest vão aqui.", "z03_bloco2.png"),
     ("Bloco 3: Resumo de movimentações", "Informe o período, os totais de crédito e de débito, as contrapartes e as <b>Outras movimentações</b>.", "z04_bloco3.png"),
-    ("Bloco 4: Thundera AML 360", "Preencha arredondamento, mensagens Pix, a <b>Timeline de transferências</b> e a mudança de comportamento. Informe a <b>Data de abertura da conta</b> (obrigatória, ★) e, se houver, a <b>Data e Motivo do Último Reporte</b> (opcional, ex: 05/03/2026 - fracionamento de valores): sem ele, o dossiê informa \"Não há Histórico de AML\". Ao preencher, aparece abaixo a <b>Quantidade de reportes anteriores</b>, obrigatória, só número, de 1 em diante.", "z05_bloco4.png"),
+    ("Bloco 4: AML 360", "Preencha arredondamento, mensagens Pix, a <b>Timeline de transferências</b> e a mudança de comportamento. Informe a <b>Data de abertura da conta</b> (obrigatória, ★) e, se houver, a <b>Data e Motivo do Último Reporte</b> (opcional, ex: 05/03/2026 - fracionamento de valores): sem ele, o dossiê informa \"Não há Histórico de AML\". Ao preencher, aparece abaixo a <b>Quantidade de reportes anteriores</b>, obrigatória, só número, de 1 em diante.", "z05_bloco4.png"),
     ("Mensagens Pix (manual)", "Em <b>Mensagens Pix</b>, escolha <b>Sim</b>. Aparece uma linha com <b>Créditos ou débitos</b>, <b>Quantidade</b> e <b>Mensagem Pix</b>. <b>Cada mensagem ocupa uma linha</b>: para <code>arroz (2), feijão (5)</code> nos créditos e <code>aluguel (3)</code> nos débitos, preencha três linhas (Créditos, 2, arroz; Créditos, 5, feijão; Débitos, 3, aluguel). Clique em <b>+ Adicionar quantidade e mensagem Pix</b> para criar outra linha e em <b>Remover</b> para apagar a última. Créditos e débitos ficam sempre em linhas separadas, e todos os campos com ★ são obrigatórios.", "z08_pix_manual.png"),
     ("Timeline de transferências", "Escolha o tipo (por exemplo, Rápida Evasão) e clique em <b>Gerar/atualizar gráfico</b>. O gráfico usa o período e os totais do Bloco 3.", "z06_timeline.png"),
     ("Gerar o dossiê", "Confira os campos com ★ e clique em <b>Gerar dossiê do caso</b>.", "z07_gerar_dossie.png"),
